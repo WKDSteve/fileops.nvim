@@ -69,7 +69,7 @@ host; the module also answers `enabled()`, which is what `ui.menu` asks first.
 
 ```lua
 local items = require("fileops.integrations.menu").items()  -- current buffer
-local sub = require("fileops.integrations.menu").submenu()  -- { name = "  File", items = {…} } | nil
+local sub = require("fileops.integrations.menu").submenu()  -- { name = "File", items = {…} } | nil
 ```
 
 ## User commands

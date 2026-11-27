@@ -190,11 +190,11 @@ local function spec(H)
     -- nil when unavailable, `group` drops the nils and separates surviving
     -- groups, `submenu` returns nil for an empty item list.
     local restore = H.stub("ui.contextmenu", {
-      entry = function(available, label, cb)
+      entry = function(available, label, cb, rtxt, opts)
         if not available then
           return nil
         end
-        return { name = label, cmd = cb }
+        return { name = label, cmd = cb, rtxt = rtxt, icon = (opts or {}).icon }
       end,
       group = function(out, ...)
         local compact = {}
@@ -215,11 +215,11 @@ local function spec(H)
         end
         return true
       end,
-      submenu = function(label, items)
+      submenu = function(label, items, opts)
         if type(items) ~= "table" or #items == 0 then
           return nil
         end
-        return { name = label, items = items }
+        return { name = label, items = items, icon = (opts or {}).icon }
       end,
     })
 
@@ -281,8 +281,17 @@ local function spec(H)
     -- The submenu wrapper is the same items behind one fly-out label.
     local sub = menu.submenu()
     ok(sub ~= nil, "submenu() returns an entry for a buffer that has entries")
-    eq(sub.name, "  File", "…with the default label")
+    eq(sub.name, "File", "…with the default label")
     eq(#sub.items, #menu.items(), "…wrapping exactly the same items")
+    ok(type(sub.icon) == "string" and sub.icon ~= "", "…with an icon of its own")
+    -- The glyph goes in the icon column, never into the label: a label that starts with
+    -- spaces indents its row past every other one.
+    for _, item in ipairs(sub.items) do
+      if item.name ~= "separator" then
+        ok(not item.name:match("^%s"), "no leading blank in " .. item.name)
+        ok(type(item.icon) == "string" and item.icon ~= "", "an icon for " .. item.name)
+      end
+    end
     eq(menu.submenu("Custom").name, "Custom", "…and the label is overridable")
 
     -- enabled(): what ui.nvim's ui.menu asks first.

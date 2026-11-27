@@ -22,8 +22,25 @@
 --- next`/`:File prev` already work from.
 
 local contextmenu = require("ui.contextmenu")
+local nerd = require("lib.nvim.ui.nerd_font")
 
 local M = {}
+
+---@internal
+--- One glyph per entry, drawn in the renderer's icon column (`opts.icon`), never in the
+--- label: a label that starts with spaces or a glyph indents its row past every other one.
+--- ASCII fallback without a declared Nerd Font.
+---@type table<string, string>
+local ICON = {
+  rename = nerd.glyph("F03EB", "r"), -- pencil
+  duplicate = nerd.glyph("F018F", "c"), -- content-copy
+  delete = nerd.glyph("F01B4", "d"), -- trash-can
+  path = nerd.glyph("F018F", "p"), -- content-copy
+  info = nerd.glyph("F02FC", "i"), -- information-outline
+  next = nerd.glyph("F0054", ">"), -- arrow-right
+  prev = nerd.glyph("F004D", "<"), -- arrow-left
+  file = nerd.glyph("F0214", "f"), -- file-outline
+}
 
 ---@internal
 ---@param bufnr integer
@@ -52,35 +69,35 @@ function M.items(bufnr)
 
   contextmenu.group(
     out,
-    contextmenu.entry(named, "  Rename file…", function()
+    contextmenu.entry(named, "Rename file…", function()
       vim.cmd("File rename")
-    end),
-    contextmenu.entry(named, "  Duplicate file…", function()
+    end, nil, { icon = ICON.rename }),
+    contextmenu.entry(named, "Duplicate file…", function()
       vim.cmd("File duplicate")
-    end),
-    contextmenu.entry(named, "  Delete file", function()
+    end, nil, { icon = ICON.duplicate }),
+    contextmenu.entry(named, "Delete file", function()
       vim.cmd("File delete")
-    end)
+    end, nil, { icon = ICON.delete })
   )
 
   contextmenu.group(
     out,
-    contextmenu.entry(named, "  Copy path", function()
+    contextmenu.entry(named, "Copy path", function()
       vim.cmd("File path")
-    end),
-    contextmenu.entry(named, "  Show file info", function()
+    end, nil, { icon = ICON.path }),
+    contextmenu.entry(named, "Show file info", function()
       vim.cmd("File info")
-    end)
+    end, nil, { icon = ICON.info })
   )
 
   contextmenu.group(
     out,
-    contextmenu.entry(true, "  Next file in directory", function()
+    contextmenu.entry(true, "Next file in directory", function()
       vim.cmd("File next")
-    end),
-    contextmenu.entry(true, "  Previous file in directory", function()
+    end, nil, { icon = ICON.next }),
+    contextmenu.entry(true, "Previous file in directory", function()
       vim.cmd("File prev")
-    end)
+    end, nil, { icon = ICON.prev })
   )
 
   return out
@@ -89,11 +106,11 @@ end
 --- Convenience: the fileops.nvim entries wrapped as a single nested submenu
 --- entry, for hosts that prefer a "File ▸" fly-out instead of inline
 --- entries. Returns nil when there is nothing to show.
----@param label? string submenu label (default "  File")
+---@param label? string submenu label (default "File")
 ---@param bufnr? integer
 ---@return Ui.ContextMenu.Item|nil
 function M.submenu(label, bufnr)
-  return contextmenu.submenu(label or "  File", M.items(bufnr))
+  return contextmenu.submenu(label or "File", M.items(bufnr), { icon = ICON.file })
 end
 
 return M
