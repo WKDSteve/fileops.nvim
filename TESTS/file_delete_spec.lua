@@ -73,6 +73,73 @@ local function spec(H)
     ok(vim.api.nvim_buf_is_valid(vim.api.nvim_get_current_buf()), "a failed trash keeps the buffer")
   end
 
+  -- ── delete_current_async: the trash program does not block the editor ──
+  -- Regression: `:File delete` called `trash_blocking`, so the editor stood still for the whole
+  -- PowerShell start plus `Add-Type` (about half a second, measured) on every delete.
+  do
+    local dir = H.tmpdir()
+    local victim = dir .. "async_trash.txt"
+    H.write_file(victim, "bye")
+    H.edit(victim)
+    local buf = vim.api.nvim_get_current_buf()
+
+    local pending, trashed_path = nil, nil
+    local restore = H.stub("lib.nvim.fs.trash", {
+      trash = function(path, cb)
+        trashed_path = path
+        pending = cb -- the trash program "still runs": answered below
+      end,
+      trash_blocking = function()
+        error("delete_current_async must not wait for the trash program")
+      end,
+    })
+
+    local result = nil
+    file.delete_current_async({ mode = "trash" }, function(d_ok, msg)
+      result = { d_ok, msg }
+    end)
+
+    ok(pending ~= nil, "the trash program was started")
+    eq(trashed_path, fn.fnamemodify(victim, ":p"), "with the file's full path")
+    eq(result, nil, "the call returned before the trash program finished")
+    ok(vim.api.nvim_buf_is_valid(buf), "the buffer stays open while the trash program runs")
+
+    fn.delete(victim)
+    pending(true, nil)
+    vim.wait(1000, function()
+      return result ~= nil
+    end)
+    restore()
+
+    ok(result and result[1], "the delete reports success once trashed: " .. vim.inspect(result))
+    ok(tostring(result and result[2]):find("trashed ", 1, true) ~= nil, "worded as trashed")
+    ok(not vim.api.nvim_buf_is_valid(buf), "the buffer closes once the file is in the trash")
+  end
+
+  -- The checks before the delete answer through the callback as well, without starting anything.
+  do
+    local dir = H.tmpdir()
+    local victim = dir .. "async_dirty.txt"
+    H.write_file(victim, "saved")
+    H.edit(victim)
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "unsaved" })
+
+    local restore = H.stub("lib.nvim.fs.trash", {
+      trash = function()
+        error("a refused delete must not start the trash program")
+      end,
+    })
+    local result = nil
+    file.delete_current_async({ mode = "trash" }, function(d_ok, msg)
+      result = { d_ok, msg }
+    end)
+    restore()
+
+    ok(result and not result[1], "a modified buffer is refused at once: " .. vim.inspect(result))
+    eq(fn.filereadable(victim), 1, "and the file stays")
+    vim.cmd("silent! bwipeout!")
+  end
+
   -- ── the unsaved-changes guard ────────────────────────────────────────────
   do
     local dir = H.tmpdir()

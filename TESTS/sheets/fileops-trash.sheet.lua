@@ -38,7 +38,11 @@ return {
     { keys = ":edit other.txt<CR>" },
     { keys = ":edit gone.txt<CR>" },
     { keys = ":File delete<CR>", note = "a clean buffer: no question" },
-    { expect = [[_G.noted("trashed gone.txt")]], note = "the result message" },
+    {
+      wait = [[_G.noted("trashed gone.txt")]],
+      timeout = 10000,
+      note = "the result message, once the trash program is through (it runs without blocking the editor)",
+    },
     { expect = CALLED, note = "the trash program got the file" },
     { expect = [[_G.here() == "other.txt"]], note = "the window went to the other file" },
   },

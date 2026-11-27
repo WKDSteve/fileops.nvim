@@ -57,11 +57,14 @@ Deletes the current file from disk and closes its buffer, steering any window
 showing that buffer onto an alternate listed buffer first so closing it
 doesn't spawn an empty scratch buffer. Refuses on unsaved changes unless `!`
 force-closes. `delete.mode = "trash"` sends the file to the OS trash/recycle
-bin (`lib.nvim.fs.trash`) instead of a permanent `fs_unlink`.
+bin (`lib.nvim.fs.trash`) instead of a permanent `fs_unlink`; `:File delete`
+and the delete keys do that without blocking the editor (the trash program,
+PowerShell on Windows, runs in the background and the buffer closes once the
+file is in the trash).
 `delete.on_before_delete` runs first and can abort the deletion by returning
 `false`.
 
-- **Module:** `ops/file.lua` (`M.delete_current`, `switch_windows_off`)
+- **Module:** `ops/file.lua` (`M.delete_current`, `M.delete_current_async`, `switch_windows_off`)
 - **Usercmds:** `:File[!] delete [%]` — see
   [docs/commands.md](../commands.md#file-delete)
 - **Config:** `opts.delete.mode` (default `"trash"`),

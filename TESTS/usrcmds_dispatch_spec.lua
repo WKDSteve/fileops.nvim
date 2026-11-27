@@ -225,18 +225,23 @@ local function spec(H)
     -- Same command, `delete.mode = "trash"`: the OS trash backend is what must
     -- be reached, and with the file's own absolute path.
     local trashed = nil
+    -- Only the async `trash` is stubbed: :File delete must not wait for the trash program.
     local restore_trash = H.stub("lib.nvim.fs.trash", {
-      trash_blocking = function(path)
+      trash = function(path, cb)
         trashed = path
         fn.delete(path)
-        return true, nil
+        cb(true, nil)
       end,
     })
     config.setup({ delete = { mode = "trash" } })
     local trash_victim = dir .. "trash_me.txt"
     H.write_file(trash_victim, "bye")
     H.edit(trash_victim)
+    local trash_buf = vim.api.nvim_get_current_buf()
     vim.cmd("File delete")
+    vim.wait(1000, function()
+      return not vim.api.nvim_buf_is_valid(trash_buf)
+    end)
     config.setup({ delete = { mode = "permanent" } })
     restore_trash()
 

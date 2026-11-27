@@ -36,11 +36,20 @@ vim.g.clipboard = {
 }
 
 -- The OS trash: records the path and takes the file away, as the real one does from where it was.
+-- `trash` (async, what :File delete and the keys use) answers on the next loop turn, as the real
+-- one answers once its program exits.
 _G.trashed = {}
+local function stub_trash(path)
+  _G.trashed[#_G.trashed + 1] = vim.fn.fnamemodify(path, ":t")
+  return os.remove(path) and true or false, "stub trash could not remove " .. path
+end
 package.loaded["lib.nvim.fs.trash"] = {
-  trash_blocking = function(path)
-    _G.trashed[#_G.trashed + 1] = vim.fn.fnamemodify(path, ":t")
-    return os.remove(path) and true or false, "stub trash could not remove " .. path
+  trash_blocking = stub_trash,
+  trash = function(path, cb)
+    local ok, err = stub_trash(path)
+    vim.schedule(function()
+      cb(ok, err)
+    end)
   end,
 }
 

@@ -262,14 +262,19 @@ local function spec(H)
     H.edit(victim)
 
     local trashed = false
+    -- Only the async `trash` is stubbed: the key must not wait for the trash program.
+    local victim_buf = vim.api.nvim_get_current_buf()
     local restore_trash = H.stub("lib.nvim.fs.trash", {
-      trash_blocking = function(path)
+      trash = function(path, cb)
         trashed = true
         fn.delete(path)
-        return true, nil
+        cb(true, nil)
       end,
     })
     actions.delete.rhs()
+    vim.wait(1000, function()
+      return not vim.api.nvim_buf_is_valid(victim_buf)
+    end)
     restore_trash()
 
     eq(fn.filereadable(victim), 0, "the delete key removes the file")

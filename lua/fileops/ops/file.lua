@@ -694,9 +694,16 @@ end
 ---before the unsaved-changes/on_before_delete guards, which apply only
 ---there).
 ---@param path string
+---
+---With `cb`, a trash delete runs asynchronously and the result goes to `cb`
+---on the main loop: the OS trash program (PowerShell plus `Add-Type` on
+---Windows, half a second and more) no longer blocks the editor. Without
+---`cb`, or for a permanent delete, it runs synchronously and returns the
+---result (and also hands it to `cb`, when given).
 ---@param opts { mode?: "trash"|"permanent", git_aware?: boolean, git_warn_only?: boolean, git_cmd?: string, retry?: FileOps.RetryConfig }
----@return boolean ok, string msg
-local function delete_path_from_disk(path, opts)
+---@param cb? fun(ok: boolean, msg: string)
+---@return boolean|nil ok, string|nil msg  nil when the result goes to `cb` later
+local function delete_path_from_disk(path, opts, cb)
   -- Anything other than the literal "permanent" degrades to the documented
   -- default ("trash"): unset (a caller of the public Lua API that never
   -- merged in `config.get().delete`) and an invalid/mistyped value must both
@@ -705,6 +712,27 @@ local function delete_path_from_disk(path, opts)
   local tracked = opts.git_aware and git.is_tracked(path, opts.git_cmd)
   local used_git = false
   local ok, err
+
+  ---@param d_ok boolean
+  ---@param d_err any
+  ---@return boolean ok, string msg
+  local function result(d_ok, d_err)
+    if not d_ok then
+      return false, (trash and "trash failed: " or "delete failed: ") .. explain_fs_error(d_err)
+    end
+    local suffix = tracked and (used_git and " (git rm)" or " (git-tracked)") or ""
+    return true, (trash and "trashed " or "deleted ") .. fn.fnamemodify(path, ":t") .. suffix
+  end
+
+  if trash and cb then
+    require("lib.nvim.fs.trash").trash(
+      path,
+      vim.schedule_wrap(function(t_ok, t_err)
+        cb(result(t_ok, t_err))
+      end)
+    )
+    return nil, nil
+  end
 
   local ropts = retry_opts(path, opts.retry)
 
@@ -720,12 +748,11 @@ local function delete_path_from_disk(path, opts)
   else
     ok, err = fsops.delete_file(path, ropts)
   end
-  if not ok then
-    return false, (trash and "trash failed: " or "delete failed: ") .. explain_fs_error(err)
+  local r_ok, r_msg = result(ok, err)
+  if cb then
+    cb(r_ok, r_msg)
   end
-
-  local suffix = tracked and (used_git and " (git rm)" or " (git-tracked)") or ""
-  return true, (trash and "trashed " or "deleted ") .. fn.fnamemodify(path, ":t") .. suffix
+  return r_ok, r_msg
 end
 
 ---Absolute path of the current buffer's file, or nil if it has none / the
@@ -738,48 +765,46 @@ function M.current_path()
   return b and buf_path(b)
 end
 
----Delete the file of the current buffer from disk and close the buffer.
----Git-aware deletion (`opts.git_aware` + not `opts.git_warn_only`) only
----applies when `opts.mode` is `"permanent"` — an unset or unrecognized mode
----defaults to `"trash"` (see `delete_path_from_disk`), and trashing a file is
----a different operation than `git rm`, so trash mode always uses the trash
----path and just notes tracked-ness in the message.
----@param opts? { force?: boolean, mode?: "trash"|"permanent", on_before_delete?: (fun(path: string): boolean|nil), refresh_explorers?: boolean, git_aware?: boolean, git_warn_only?: boolean, git_cmd?: string, retry?: FileOps.RetryConfig }
----@return boolean ok
----@return string|nil msg
-function M.delete_current(opts)
-  opts = opts or {}
+---@internal
+---The checks `delete_current` runs before anything touches the disk.
+---@param opts table
+---@return integer|nil bufnr, string pathOrErr  nil bufnr: refused, the second value says why
+local function delete_current_guard(opts)
   local b = cur_buf()
   if not b then
-    return false, "no valid buffer"
+    return nil, "no valid buffer"
   end
 
   local path = buf_path(b)
   if not path then
-    return false, "current buffer has no file name"
+    return nil, "current buffer has no file name"
   end
 
   if fn.filereadable(path) ~= 1 then
-    return false, "file does not exist or is not readable: " .. path
+    return nil, "file does not exist or is not readable: " .. path
   end
 
   -- Guard unsaved changes BEFORE touching the disk: abort unless forced, so a
   -- follow-up `:File! delete` still has a file to delete and can force-close.
   if vim.bo[b].modified and not opts.force then
-    return false, "buffer has unsaved changes — use :File! delete to delete and force-close"
+    return nil, "buffer has unsaved changes — use :File! delete to delete and force-close"
   end
 
   -- Give the hook a chance to veto (e.g. warn on git-tracked files) before
   -- anything touches the disk.
   if opts.on_before_delete and opts.on_before_delete(path) == false then
-    return false, "deletion cancelled by on_before_delete hook: " .. path
+    return nil, "deletion cancelled by on_before_delete hook: " .. path
   end
+  return b, path
+end
 
-  local ok, msg = delete_path_from_disk(path, opts)
-  if not ok then
-    return false, msg
-  end
-
+---@internal
+---What `delete_current` does once the file is gone: close its buffer and
+---tell the explorers.
+---@param b integer
+---@param path string
+---@param opts table
+local function delete_current_finish(b, path, opts)
   -- Close the buffer (force already implied by the guard above for modified ones).
   if api.nvim_buf_is_valid(b) then
     -- Steer any window off this buffer first, so closing it reuses an existing
@@ -789,7 +814,54 @@ function M.delete_current(opts)
   end
 
   M.notify_change("delete", path, opts)
+end
+
+---Delete the file of the current buffer from disk and close the buffer.
+---Git-aware deletion (`opts.git_aware` + not `opts.git_warn_only`) only
+---applies when `opts.mode` is `"permanent"` — an unset or unrecognized mode
+---defaults to `"trash"` (see `delete_path_from_disk`), and trashing a file is
+---a different operation than `git rm`, so trash mode always uses the trash
+---path and just notes tracked-ness in the message. Synchronous: a trash
+---delete waits for the OS trash program; `delete_current_async` does not.
+---@param opts? { force?: boolean, mode?: "trash"|"permanent", on_before_delete?: (fun(path: string): boolean|nil), refresh_explorers?: boolean, git_aware?: boolean, git_warn_only?: boolean, git_cmd?: string, retry?: FileOps.RetryConfig }
+---@return boolean ok
+---@return string|nil msg
+function M.delete_current(opts)
+  opts = opts or {}
+  local b, path = delete_current_guard(opts)
+  if not b then
+    return false, path
+  end
+
+  local ok, msg = delete_path_from_disk(path, opts)
+  if not ok then
+    return false, msg
+  end
+
+  delete_current_finish(b, path, opts)
   return true, msg
+end
+
+---`delete_current` with the result handed to `cb` instead of returned: a
+---trash delete (the default mode) runs without blocking the editor, the
+---buffer closes once the file is in the trash. The checks before the delete
+---(no file, unsaved changes, `on_before_delete`) still answer at once,
+---through `cb`. `:File delete` and the delete keymaps take this path.
+---@param opts? { force?: boolean, mode?: "trash"|"permanent", on_before_delete?: (fun(path: string): boolean|nil), refresh_explorers?: boolean, git_aware?: boolean, git_warn_only?: boolean, git_cmd?: string, retry?: FileOps.RetryConfig }
+---@param cb fun(ok: boolean, msg: string|nil)
+function M.delete_current_async(opts, cb)
+  opts = opts or {}
+  local b, path = delete_current_guard(opts)
+  if not b then
+    return cb(false, path)
+  end
+
+  delete_path_from_disk(path, opts, function(ok, msg)
+    if ok then
+      delete_current_finish(b, path, opts)
+    end
+    cb(ok, msg)
+  end)
 end
 
 ---Delete an arbitrary path from disk with the same trash/permanent + git-
