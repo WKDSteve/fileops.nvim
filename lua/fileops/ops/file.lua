@@ -765,6 +765,10 @@ function M.current_path()
   return b and buf_path(b)
 end
 
+---Paths `delete_current_async` is deleting right now (path -> true).
+---@type table<string, true>
+local deleting = {}
+
 ---@internal
 ---The checks `delete_current` runs before anything touches the disk.
 ---@param opts table
@@ -851,12 +855,22 @@ end
 ---@param cb fun(ok: boolean, msg: string|nil)
 function M.delete_current_async(opts, cb)
   opts = opts or {}
+  -- A second delete of the same file while the trash program still runs (the key pressed twice)
+  -- would hand the trash a file that is about to be gone and report its failure; refuse it
+  -- before the checks, so `on_before_delete` is not asked twice either.
+  local current = M.current_path()
+  if current and deleting[current] then
+    return cb(false, "already being deleted: " .. fn.fnamemodify(current, ":t"))
+  end
+
   local b, path = delete_current_guard(opts)
   if not b then
     return cb(false, path)
   end
 
+  deleting[path] = true
   delete_path_from_disk(path, opts, function(ok, msg)
+    deleting[path] = nil
     if ok then
       delete_current_finish(b, path, opts)
     end

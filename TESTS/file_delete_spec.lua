@@ -104,6 +104,19 @@ local function spec(H)
     eq(result, nil, "the call returned before the trash program finished")
     ok(vim.api.nvim_buf_is_valid(buf), "the buffer stays open while the trash program runs")
 
+    -- The key pressed again while the trash program runs: refused, no second trash call.
+    local first_cb = pending
+    local again = nil
+    file.delete_current_async({ mode = "trash" }, function(d_ok, msg)
+      again = { d_ok, msg }
+    end)
+    ok(
+      again and not again[1],
+      "a second delete of the same file is refused: " .. vim.inspect(again)
+    )
+    ok(tostring(again and again[2]):find("already being deleted", 1, true) ~= nil, "and says why")
+    ok(pending == first_cb, "the trash program was not started twice")
+
     fn.delete(victim)
     pending(true, nil)
     vim.wait(1000, function()
