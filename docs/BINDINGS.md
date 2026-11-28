@@ -48,8 +48,7 @@ All cycle keymaps respect `v:count1`.
 
 ## Context Menu (optional)
 
-`fileops.integrations.menu` contributes entries in the shape
-[nvzone/menu](https://github.com/nvzone/menu) expects — Rename file…,
+`fileops.integrations.menu` contributes entries in the context-menu entry shape — Rename file…,
 Duplicate file…, Delete file, Copy path, Show file info, Next/Previous file
 in directory — all acting on the current buffer's file, the same target
 every `:File <subcommand>` acts on. Each entry just runs the equivalent

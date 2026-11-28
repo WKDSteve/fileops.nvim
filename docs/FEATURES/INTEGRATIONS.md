@@ -4,11 +4,10 @@ How fileops.nvim talks to the rest of the editor: the right-click menu, the
 `User FileopsChanged` event that file explorers can listen to, which-key
 labels, and the health check.
 
-## Right-click context menu (nvzone/menu)
+## Right-click context menu
 
 `fileops.integrations.menu` contributes entries — Rename, Duplicate,
-Delete, Copy path, Show info, Next/Previous file — in the shape
-[nvzone/menu](https://github.com/nvzone/menu) expects, all acting on the
+Delete, Copy path, Show info, Next/Previous file — in the context-menu entry shape, all acting on the
 current buffer's file. Each entry just runs the equivalent `:File
 <subcommand>` with no arguments, so options and destination prompting
 stay identical to running the command directly. Entries needing a real

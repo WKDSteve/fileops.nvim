@@ -1,8 +1,8 @@
 ---@module 'fileops.integrations.menu'
----@brief Context-menu entries for nvzone/menu (soft, opt-in integration).
+---@brief Context-menu entries (soft, opt-in integration).
 ---@description
 --- fileops.nvim does not depend on a menu plugin. It *provides* a list of
---- entries in the shape nvzone/menu expects, built with
+--- entries in the context-menu entry shape, built with
 --- `ui.contextmenu`'s helpers, and a host — typically the user's own
 --- RightMouse dispatcher — composes them into its own menu, e.g.:
 --- >
