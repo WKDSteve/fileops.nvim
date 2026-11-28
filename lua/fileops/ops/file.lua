@@ -869,13 +869,21 @@ function M.delete_current_async(opts, cb)
   end
 
   deleting[path] = true
-  delete_path_from_disk(path, opts, function(ok, msg)
+  local settled = false
+  local called, err = pcall(delete_path_from_disk, path, opts, function(ok, msg)
+    settled = true
     deleting[path] = nil
     if ok then
       delete_current_finish(b, path, opts)
     end
     cb(ok, msg)
   end)
+  -- A start that throws (the trash program cannot be spawned) must not keep the path locked for
+  -- the rest of the session; every later delete of it would answer "already being deleted".
+  if not called and not settled then
+    deleting[path] = nil
+    cb(false, "trash failed: " .. tostring(err))
+  end
 end
 
 ---Delete an arbitrary path from disk with the same trash/permanent + git-

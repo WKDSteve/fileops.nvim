@@ -129,6 +129,49 @@ local function spec(H)
     ok(not vim.api.nvim_buf_is_valid(buf), "the buffer closes once the file is in the trash")
   end
 
+  -- A trash program that cannot even be started (spawn throws) reports a failure and does not
+  -- leave the file locked: before, every later delete of it answered "already being deleted".
+  do
+    local dir = H.tmpdir()
+    local victim = dir .. "async_spawn_throws.txt"
+    H.write_file(victim, "stay")
+    H.edit(victim)
+
+    local calls = 0
+    local restore = H.stub("lib.nvim.fs.trash", {
+      trash = function()
+        calls = calls + 1
+        error("spawn failed: ENOENT")
+      end,
+      trash_blocking = function()
+        error("delete_current_async must not wait for the trash program")
+      end,
+    })
+
+    local first = nil
+    local ok_call = pcall(file.delete_current_async, { mode = "trash" }, function(d_ok, msg)
+      first = { d_ok, msg }
+    end)
+    local second = nil
+    file.delete_current_async({ mode = "trash" }, function(d_ok, msg)
+      second = { d_ok, msg }
+    end)
+    restore()
+
+    ok(ok_call, "a throwing trash start does not escape delete_current_async")
+    ok(first and not first[1], "it is reported as a failure: " .. vim.inspect(first))
+    ok(
+      tostring(first and first[2]):find("trash failed:", 1, true) ~= nil,
+      "worded as a trash failure"
+    )
+    eq(calls, 2, "a second delete of the same file starts the trash again")
+    ok(
+      tostring(second and second[2]):find("already being deleted", 1, true) == nil,
+      "instead of being refused as still running: " .. vim.inspect(second)
+    )
+    eq(fn.filereadable(victim), 1, "the file is still there")
+  end
+
   -- The checks before the delete answer through the callback as well, without starting anything.
   do
     local dir = H.tmpdir()
