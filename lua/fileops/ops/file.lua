@@ -875,7 +875,7 @@ end
 ---(no file, unsaved changes, `on_before_delete`) still answer at once,
 ---through `cb`. `:File delete` and the delete keymaps take this path.
 ---@param opts? { force?: boolean, mode?: "trash"|"permanent", on_before_delete?: (fun(path: string): boolean|nil), refresh_explorers?: boolean, git_aware?: boolean, git_warn_only?: boolean, git_cmd?: string, retry?: FileOps.RetryConfig }
----@param cb fun(ok: boolean, msg: string|nil)
+---@param cb fun(ok: boolean, msg: string|nil, kept: string|nil)  kept: why the buffer is still open after a successful delete
 function M.delete_current_async(opts, cb)
   opts = opts or {}
   -- A second delete of the same file while the trash program still runs (the key pressed twice)
@@ -899,14 +899,15 @@ function M.delete_current_async(opts, cb)
   local called, err = pcall(delete_path_from_disk, path, opts, function(ok, msg)
     settled = true
     deleting[path] = nil
+    local kept = nil
     if ok then
       local edited = api.nvim_buf_is_valid(b) and api.nvim_buf_get_changedtick(b) ~= tick
-      local kept = delete_current_finish(b, path, opts, edited)
+      kept = delete_current_finish(b, path, opts, edited)
       if kept then
         msg = msg .. " (" .. kept .. ")"
       end
     end
-    cb(ok, msg)
+    cb(ok, msg, kept)
   end)
   -- A start that throws (the trash program cannot be spawned) must not keep the path locked for
   -- the rest of the session; every later delete of it would answer "already being deleted".

@@ -97,6 +97,62 @@ local function spec(H)
     cleanup_stubs()
   end
 
+  -- ── buffer edited while the trash program runs: kept open, assets left alone ──
+  -- The buffer can be written back with `:w`, so its assets are not orphaned;
+  -- before, the cascade trashed them as soon as the main file was in the trash.
+  do
+    require("fileops.config").setup({ delete = { mode = "trash" } })
+    local dir = H.tmpdir()
+    local victim = dir .. "victim_edited.md"
+    local asset = dir .. "assets/kept.png"
+    H.write_file(victim, "# Victim\n![kept](assets/kept.png)")
+    H.write_file(asset, "x")
+    H.edit(victim)
+    local buf = vim.api.nvim_get_current_buf()
+
+    package.loaded["filetree.refs"] = {
+      outgoing_assets_mode = function()
+        return "auto"
+      end,
+      outgoing_assets = function(_path, _opts, cb)
+        cb({ { resolved = asset, is_asset = true, still_referenced = false } })
+      end,
+    }
+    local pending, trashed = nil, {}
+    local restore = H.stub("lib.nvim.fs.trash", {
+      trash = function(path, cb)
+        trashed[#trashed + 1] = path
+        if pending == nil then
+          pending = cb -- the main file: answered below
+        else
+          cb(true, nil)
+        end
+      end,
+      trash_blocking = function(path)
+        trashed[#trashed + 1] = path
+        return true, nil
+      end,
+    })
+
+    vim.cmd("File delete")
+    ok(pending ~= nil, "edited: the trash program was started for the main file")
+    vim.api.nvim_buf_set_lines(buf, -1, -1, false, { "typed while the trash ran" })
+    vim.fn.delete(victim)
+    pending(true, nil)
+    vim.wait(1000, function()
+      return not require("fileops.ops.file").is_deleting(vim.fn.fnamemodify(victim, ":p"))
+    end)
+    vim.wait(100)
+    restore()
+
+    ok(vim.api.nvim_buf_is_valid(buf), "edited: the buffer stays open")
+    eq(#trashed, 1, "edited: only the main file went to the trash: " .. vim.inspect(trashed))
+    eq(vim.fn.filereadable(asset), 1, "edited: the asset is not cascade-deleted")
+    cleanup_stubs()
+    pcall(vim.api.nvim_buf_delete, buf, { force = true })
+    require("fileops.config").setup({ delete = { mode = "permanent" } })
+  end
+
   -- ── present, ask mode, user confirms: both deleted, dialog shown ─────────
   do
     local dir = H.tmpdir()

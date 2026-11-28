@@ -42,13 +42,15 @@ function M.run(dopts)
       -- Async: a trash delete (the default) waits for the OS trash program,
       -- PowerShell plus `Add-Type` on Windows, which used to freeze the
       -- editor for half a second and more on every delete.
-      file.delete_current_async(final_opts, function(d_ok, msg)
+      file.delete_current_async(final_opts, function(d_ok, msg, kept)
         local ok = notify.report(d_ok, msg)
         -- Only cascade once the primary file is actually gone: delete_current
         -- can legitimately fail (unsaved buffer without force, an
         -- on_before_delete veto, a filesystem error), and the assets were
         -- only ever "orphaned" on the assumption that deletion went through.
-        if ok and approved_assets then
+        -- A buffer kept open because it was edited during the delete can be
+        -- written back with `:w`; its assets are not orphaned then.
+        if ok and approved_assets and not kept then
           filetree_assets.delete(approved_assets, final_opts)
         end
       end)
