@@ -808,16 +808,30 @@ end
 ---@param b integer
 ---@param path string
 ---@param opts table
-local function delete_current_finish(b, path, opts)
-  -- Close the buffer (force already implied by the guard above for modified ones).
+---@param edited? boolean The buffer changed while the trash program ran (async only)
+---@return string|nil kept  why the buffer is still open, nil when it was closed
+local function delete_current_finish(b, path, opts, edited)
+  local kept = nil
   if api.nvim_buf_is_valid(b) then
-    -- Steer any window off this buffer first, so closing it reuses an existing
-    -- buffer instead of spawning an empty one when other buffers exist.
-    switch_windows_off(b)
-    pcall(api.nvim_buf_delete, b, { force = opts.force or false })
+    if edited then
+      -- Typed while the trash program ran: closing would throw those edits
+      -- away (force) or fail (no force). Keep the buffer; a `:w` writes the
+      -- file back, which is what someone who kept typing may well want.
+      kept = "buffer kept open: it was edited during the delete"
+    else
+      -- Steer any window off this buffer first, so closing it reuses an existing
+      -- buffer instead of spawning an empty one when other buffers exist.
+      -- (force already implied by the guard above for modified ones)
+      switch_windows_off(b)
+      local closed, close_err = pcall(api.nvim_buf_delete, b, { force = opts.force or false })
+      if not closed then
+        kept = "buffer could not be closed: " .. tostring(close_err)
+      end
+    end
   end
 
   M.notify_change("delete", path, opts)
+  return kept
 end
 
 ---Delete the file of the current buffer from disk and close the buffer.
@@ -869,12 +883,19 @@ function M.delete_current_async(opts, cb)
   end
 
   deleting[path] = true
+  -- The buffer stays editable while the trash program runs; an edit in that
+  -- time must not be closed away, nor reported as if the buffer were gone.
+  local tick = api.nvim_buf_get_changedtick(b)
   local settled = false
   local called, err = pcall(delete_path_from_disk, path, opts, function(ok, msg)
     settled = true
     deleting[path] = nil
     if ok then
-      delete_current_finish(b, path, opts)
+      local edited = api.nvim_buf_is_valid(b) and api.nvim_buf_get_changedtick(b) ~= tick
+      local kept = delete_current_finish(b, path, opts, edited)
+      if kept then
+        msg = msg .. " (" .. kept .. ")"
+      end
     end
     cb(ok, msg)
   end)

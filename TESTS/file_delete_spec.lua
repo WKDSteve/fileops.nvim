@@ -172,6 +172,54 @@ local function spec(H)
     eq(fn.filereadable(victim), 1, "the file is still there")
   end
 
+  -- Typed into the buffer while the trash program ran: the buffer stays, with the edit, and the
+  -- message says so. Before, a plain delete failed to close it silently and still reported
+  -- "trashed" as if it were gone; a forced one closed it and threw the edit away.
+  for _, force in ipairs({ false, true }) do
+    local dir = H.tmpdir()
+    local victim = dir .. "async_edited.txt"
+    H.write_file(victim, "bye")
+    H.edit(victim)
+    local buf = vim.api.nvim_get_current_buf()
+
+    local pending = nil
+    local restore = H.stub("lib.nvim.fs.trash", {
+      trash = function(_, cb)
+        pending = cb
+      end,
+      trash_blocking = function()
+        error("delete_current_async must not wait for the trash program")
+      end,
+    })
+    local result = nil
+    file.delete_current_async({ mode = "trash", force = force }, function(d_ok, msg)
+      result = { d_ok, msg }
+    end)
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "typed meanwhile" })
+    fn.delete(victim)
+    pending(true, nil)
+    vim.wait(1000, function()
+      return result ~= nil
+    end)
+    restore()
+
+    local label = force and "forced: " or "plain: "
+    ok(result and result[1], label .. "the file is in the trash: " .. vim.inspect(result))
+    ok(vim.api.nvim_buf_is_valid(buf), label .. "the buffer edited meanwhile is kept, not closed")
+    if vim.api.nvim_buf_is_valid(buf) then
+      eq(
+        vim.api.nvim_buf_get_lines(buf, 0, -1, false)[1],
+        "typed meanwhile",
+        label .. "with the edit"
+      )
+      vim.cmd("silent! bwipeout! " .. buf)
+    end
+    ok(
+      tostring(result and result[2]):find("buffer kept open", 1, true) ~= nil,
+      label .. "and the message says the buffer stayed open: " .. vim.inspect(result)
+    )
+  end
+
   -- The checks before the delete answer through the callback as well, without starting anything.
   do
     local dir = H.tmpdir()
