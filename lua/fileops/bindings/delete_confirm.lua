@@ -55,6 +55,15 @@ function M.run(dopts)
     end)
   end
 
+  -- The key pressed again while the first delete still waits for the trash:
+  -- answer before any prompt (assets, unsaved changes), which would otherwise
+  -- be asked a second time only for delete_current_async to refuse.
+  local current = file.current_path()
+  if file.is_deleting(current) then
+    notify.report(false, "already being deleted: " .. vim.fn.fnamemodify(current, ":t"))
+    return
+  end
+
   if not dopts.force and vim.bo[vim.api.nvim_get_current_buf()].modified then
     require("ui.kit").confirm({
       question = "Buffer has unsaved changes — delete anyway (force-close)?",

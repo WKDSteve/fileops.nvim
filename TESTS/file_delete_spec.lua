@@ -220,6 +220,60 @@ local function spec(H)
     )
   end
 
+  -- The delete key pressed twice: the second press is answered before the orphaned-assets prompt
+  -- (and the unsaved-changes one), not after it was asked a second time.
+  do
+    local dir = H.tmpdir()
+    local victim = dir .. "double_press.txt"
+    H.write_file(victim, "bye")
+    H.edit(victim)
+    local buf = vim.api.nvim_get_current_buf()
+
+    local asked, pending = 0, nil
+    local restore_trash = H.stub("lib.nvim.fs.trash", {
+      trash = function(_, cb)
+        pending = cb
+      end,
+      trash_blocking = function()
+        error("the delete binding must not wait for the trash program")
+      end,
+    })
+    local restore_assets = H.stub("fileops.integrations.filetree_assets", {
+      confirm = function(_, cb)
+        asked = asked + 1
+        cb(nil)
+      end,
+      delete = function() end,
+    })
+    -- delete_confirm captures filetree_assets when it is loaded.
+    local saved = package.loaded["fileops.bindings.delete_confirm"]
+    package.loaded["fileops.bindings.delete_confirm"] = nil
+    local ok_run, run_err = pcall(function()
+      local delete_confirm = require("fileops.bindings.delete_confirm")
+      delete_confirm.run({ mode = "trash" })
+      delete_confirm.run({ mode = "trash" })
+    end)
+    package.loaded["fileops.bindings.delete_confirm"] = saved
+
+    ok(ok_run, "both presses run: " .. tostring(run_err))
+    eq(asked, 1, "the assets prompt is asked once, not again for the second press")
+    ok(
+      file.is_deleting(fn.fnamemodify(victim, ":p")),
+      "is_deleting reports the file while the trash runs"
+    )
+
+    fn.delete(victim)
+    if pending then
+      pending(true, nil)
+    end
+    vim.wait(1000, function()
+      return not vim.api.nvim_buf_is_valid(buf)
+    end)
+    restore_assets()
+    restore_trash()
+    ok(not file.is_deleting(fn.fnamemodify(victim, ":p")), "and no longer once it is done")
+  end
+
   -- The checks before the delete answer through the callback as well, without starting anything.
   do
     local dir = H.tmpdir()

@@ -769,6 +769,15 @@ end
 ---@type table<string, true>
 local deleting = {}
 
+---Whether `delete_current_async` is deleting `path` right now (the trash
+---program still runs). Lets a caller skip its own prompts for a second press
+---of the delete key instead of asking again only to be refused.
+---@param path string|nil
+---@return boolean
+function M.is_deleting(path)
+  return path ~= nil and deleting[path] == true
+end
+
 ---@internal
 ---The checks `delete_current` runs before anything touches the disk.
 ---@param opts table
