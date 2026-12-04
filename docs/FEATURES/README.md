@@ -1,10 +1,8 @@
 # Features
 
-Renaming a file from inside an editor is two operations that must not come
-apart: the one on disk, and the one on the buffer that is pointing at it. Do
-them in the wrong order, or forget the second, and you are editing a file that
-no longer exists. Neovim ships `:saveas` and leaves the rest to you. `:File` is
-that missing half — every filesystem operation, with the buffer kept in step.
+Renaming a file changes two things: the file on disk and the buffer that
+points at it. Neovim ships `:saveas` for the buffer side. `:File` does every
+filesystem operation and keeps the buffer in step with it.
 
 fileops.nvim wraps the whole single-file lifecycle — create, write, rename,
 move, duplicate, copy, delete, navigate, diagnose — behind one user command and

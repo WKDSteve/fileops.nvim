@@ -1,10 +1,9 @@
 # Workflow — using fileops.nvim day to day
 
 Every subcommand is documented on its own in [docs/commands.md](commands.md).
-This is the different question: once you're editing a real project, what
-sequence of `:File` calls (and which config toggles) actually gets used
-together, and which of the plugin's own behaviors will surprise you if you
-haven't read the source.
+This page shows which sequences of `:File` calls and which config options
+are used together in a real project, and which behaviours of the plugin are
+easy to miss.
 
 ## Two different "relative to" bases — know which one you're in
 
