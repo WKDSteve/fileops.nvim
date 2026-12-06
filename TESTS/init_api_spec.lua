@@ -85,7 +85,7 @@ local function spec(H)
     eq(fn.filereadable(dir .. "api/sub/moved.txt"), 0, "delete_current deleted the file")
 
     -- A failing op comes back as `false`, reported at error level rather than
-    -- raised — the whole point of the (ok, msg) contract these wrappers relay.
+    -- raised — the point of the (ok, msg) contract these wrappers relay.
     vim.cmd("enew")
     local failed = H.notifications(function()
       eq(fileops.rename("nowhere.txt"), false, "rename on a nameless buffer returns false")

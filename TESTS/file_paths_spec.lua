@@ -30,7 +30,7 @@ local function spec(H)
 
     -- The failure that actually happens in the field: something is already
     -- sitting at the parent path as a FILE. `vim.fn.mkdir` raises `E739` for
-    -- this, and the whole point of routing through lib.nvim's `mkdir_p` is
+    -- this, and the point of routing through lib.nvim's `mkdir_p` is
     -- that the caller gets fileops's own sentence instead of that raw error.
     local blocker = dir .. "blocker"
     H.write_file(blocker, "i am a file, not a directory")
