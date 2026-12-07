@@ -1,0 +1,86 @@
+testing.nvim screen v1
+size: 100x40
+cursor: 11,22
+mode: n
+--- text
+01|line 1 of a file
+02|line 2 of a file
+03|line 3 of a file
+04|line 4 of a file
+05|line 5 of a file
+06|line 6 of a file
+07|line 7 of a file
+08|line 8 of a file
+09|line 9 of a file
+10|line 10 of a file   ╭File──────────────────────────╮
+11|line 11 of a file   │ ◂ Back                       │
+12|line 12 of a file   │ ──────────────────────────── │
+13|line 13 of a file   │ r Rename file…               │
+14|line 14 of a file   │ c Duplicate file…            │
+15|line 15 of a file   │ d Delete file                │
+16|line 16 of a file   │ ──────────────────────────── │
+17|line 17 of a file   │ p Copy path                  │
+18|line 18 of a file   │ i Show file info             │
+19|line 19 of a file   │ ──────────────────────────── │
+20|line 20 of a file   │ > Next file in directory     │
+21|~                   │ < Previous file in directory │
+22|~                   ╰──────────────────────────────╯
+23|~
+24|~
+25|~
+26|~
+27|~
+28|~
+29|~
+30|~
+31|~
+32|~
+33|~
+34|~
+35|~
+36|~
+37|~
+38|~
+39|~
+40|
+--- attrs
+01|
+02|
+03|
+04|
+05|
+06|
+07|
+08|
+09|
+10|                    aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+11|                    abcbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+12|                    adddddddddddddddddddddddddddddea
+13|                    aedeeeeeeeeeeeeeeeeeeeeeeeeeeeea
+14|                    aedeeeeeeeeeeeeeeeeeeeeeeeeeeeea
+15|                    aedeeeeeeeeeeeeeeeeeeeeeeeeeeeea
+16|                    adddddddddddddddddddddddddddddea
+17|                    aedeeeeeeeeeeeeeeeeeeeeeeeeeeeea
+18|                    aedeeeeeeeeeeeeeeeeeeeeeeeeeeeea
+19|                    adddddddddddddddddddddddddddddea
+20|                    aedeeeeeeeeeeeeeeeeeeeeeeeeeeeea
+21|ffffffffffffffffffffaedeeeeeeeeeeeeeeeeeeeeeeeeeeeeaffffffffffffffffffffffffffffffffffffffffffffffff
+22|ffffffffffffffffffffaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaffffffffffffffffffffffffffffffffffffffffffffffff
+23|ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+24|ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+25|ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+26|ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+27|ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+28|ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+29|ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+30|ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+31|ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+32|ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+33|ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+34|ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+35|ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+36|ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+37|ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+38|ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+39|ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+40|gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg

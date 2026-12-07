@@ -1,0 +1,38 @@
+testing.nvim screen v1
+size: 70x16
+cursor: 1,1
+mode: n
+--- text
+01|one
+02|<<<<<<< HEAD
+03|two from main
+04|=======
+05|two from other
+06|>>>>>>> other
+07|three
+08|~
+09|~
+10|~
+11|~
+12|~
+13|~
+14|~
+15|~
+16|:edit m.txt
+--- attrs
+01|
+02|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+03|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+04|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+05|cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+06|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+07|
+08|dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+09|dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+10|dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+11|dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+12|dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+13|dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+14|dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+15|dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+16|eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee

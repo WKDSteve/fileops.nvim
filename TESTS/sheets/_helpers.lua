@@ -242,12 +242,14 @@ function _G.explorer()
 end
 
 ---Start a real process that holds a sandbox file open without sharing it (`_G.holder`, `_G.held`).
----Windows only. It ends by itself after 20 s, so a failed step leaves nothing behind.
+---Windows only. It ends by itself after `secs` (default 20) s, so a failed step leaves nothing behind.
 ---@param rel string
-function _G.hold(rel)
+---@param secs? integer
+function _G.hold(rel, secs)
   local path = _G.p(rel):gsub("/", "\\")
   local script = ("$f = [IO.File]::Open('%s', 'Open', 'ReadWrite', 'None'); "):format(path)
-    .. "[Console]::Out.WriteLine('locked'); [Console]::Out.Flush(); Start-Sleep 20"
+    .. "[Console]::Out.WriteLine('locked'); [Console]::Out.Flush(); Start-Sleep "
+    .. (secs or 20)
   _G.held = false
   _G.holder = vim.system({ "powershell", "-NoProfile", "-NonInteractive", "-Command", script }, {
     text = true,

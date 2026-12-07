@@ -57,7 +57,5 @@ return {
       note = "for the root",
     },
   },
-  manual = {
-    "A conflict from a real merge, seen through gitsuite.nvim: the colours of the sides read well",
-  },
+  -- How the colours of a real merge conflict read: the picture and judgement of fileops-conflict-merge.
 }
