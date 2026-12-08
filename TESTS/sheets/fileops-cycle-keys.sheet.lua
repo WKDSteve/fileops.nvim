@@ -68,9 +68,9 @@ steps[#steps + 1] = {
   note = "exactly nine fileops keys: the eight cycle keys and <leader>fD",
 }
 local unbound = {
-  "<leader>nfg",
-  "<leader>pfg",
-  "<leader>dcF",
+  "<leader>ng",
+  "<leader>pg",
+  "<leader>fX",
   "<leader>fp",
   "<leader>fd",
   "<leader>fi",

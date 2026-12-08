@@ -61,7 +61,7 @@ local steps = {
     vim.o.timeoutlen = 50
     _G.veto = false
     require("fileops").setup({
-      keymaps = { lhs = { delete_force = "<leader>dcF" } },
+      keymaps = { lhs = { delete_force = "<leader>fX" } },
       delete = {
         on_before_delete = function()
           if _G.veto then
@@ -94,7 +94,7 @@ for i_c = 1, #list_c do
 end
 
 -- The forced forms: no question on a modified buffer.
-local list_lhs = { ":File! delete<CR>", " dcF" }
+local list_lhs = { ":File! delete<CR>", " fX" }
 for i_lhs = 1, #list_lhs do
   local lhs = list_lhs[i_lhs]
   steps[#steps + 1] = { lua = [[_G.reset()]] }
@@ -105,7 +105,7 @@ end
 
 -- The forced forms still ask the hook.
 steps[#steps + 1] = { lua = [[_G.reset(); _G.veto = true]] }
-steps[#steps + 1] = { keys = " dcF" }
+steps[#steps + 1] = { keys = " fX" }
 steps[#steps + 1] = { expect = KEPT, note = "the hook vetoes the forced key" }
 steps[#steps + 1] = { lua = [[_G.veto = false]] }
 

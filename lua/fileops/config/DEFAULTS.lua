@@ -87,9 +87,9 @@ return {
       --   path / cd / info / lockinfo    the matching `:File` subcommands
       --   bulk_rename                    prompts for pattern + replacement
       --
-      -- next_filtered = "<leader>nfg",
-      -- prev_filtered = "<leader>pfg",
-      -- delete_force  = "<leader>dcF",
+      -- next_filtered = "<leader>ng",
+      -- prev_filtered = "<leader>pg",
+      -- delete_force  = "<leader>fX",
       -- path          = "<leader>fp",
       -- cd            = "<leader>fd",
       -- info          = "<leader>fi",
