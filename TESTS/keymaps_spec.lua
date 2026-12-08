@@ -58,7 +58,7 @@ local function spec(H)
 
     eq(entries[1].name, "next_replace", "the declared order is preserved (docs read top to bottom)")
     eq(actions.next_replace.lhs, "<leader>nf", "a configured key is bound to its action")
-    eq(actions.delete.lhs, "<leader>dcf", "…for every family")
+    eq(actions.delete.lhs, "<leader>fD", "…for every family")
     eq(actions.next_filtered.lhs, nil, "an action with no configured key is declared but unbound")
     eq(actions.bulk_rename.lhs, nil, "…and stays declared, so :checkhealth can report it")
     eq(actions.next_replace.mode, "n", "the preset binds in normal mode")
@@ -76,13 +76,40 @@ local function spec(H)
     end
   end
 
+  -- ── no default key is the start of another one ─────────────────────────
+  -- A key that is the start of a longer one waits 'timeoutlen' before it
+  -- fires (the old `<leader>nf` / `<leader>nfn` pair did exactly that).
+  do
+    local cfg = config.setup({})
+    local keys = {}
+    for _, e in ipairs(keymaps.setup(cfg)) do
+      if type(e.lhs) == "string" then
+        keys[#keys + 1] = e.lhs
+      end
+    end
+    local clashes = {}
+    for _, a in ipairs(keys) do
+      for _, b in ipairs(keys) do
+        if a ~= b and b:sub(1, #a) == a then
+          clashes[#clashes + 1] = a .. " < " .. b
+        end
+      end
+    end
+    eq(table.concat(clashes, ", "), "", "no default key is a prefix of another default key")
+    local actions = by_name(keymaps.setup(cfg))
+    eq(actions.next_current.lhs, "<leader>nl", "next_current moved off the nf prefix")
+    eq(actions.prev_current.lhs, "<leader>pl", "prev_current moved off the pf prefix")
+    eq(actions.next_vsplit.lhs, "<leader>nv", "next_vsplit is <leader>nv")
+    eq(actions.prev_vsplit.lhs, "<leader>pv", "prev_vsplit is <leader>pv")
+  end
+
   -- ── family switches ──────────────────────────────────────────────────────
   do
     local cfg = config.setup({ keymaps = { cycle = false } })
     local actions = by_name(keymaps.setup(cfg))
     eq(actions.next_replace.lhs, nil, "keymaps.cycle = false unbinds the whole cycle family")
     eq(actions.prev_vsplit.lhs, nil, "…every member of it")
-    eq(actions.delete.lhs, "<leader>dcf", "…and leaves the other families alone")
+    eq(actions.delete.lhs, "<leader>fD", "…and leaves the other families alone")
     ok(actions.next_replace ~= nil, "a switched-off family is still declared, not erased")
 
     -- The switch must not be written back into the live config: it would then

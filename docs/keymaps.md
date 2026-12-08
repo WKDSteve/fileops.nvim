@@ -15,7 +15,7 @@ Keymaps are registered only when `setup()` is called, and only for keys whose
 |---|---|---|
 | `keymaps.cycle` | `true` | The eight `<leader>n…` / `<leader>p…` directory-cycling keys |
 | `keymaps.enable` | `true` | Everything: `false` (or `keymaps = false`) binds no keymap at all |
-| `keymaps.delete` | `true` | `<leader>dcf` — delete current file and close its buffer |
+| `keymaps.delete` | `true` | `<leader>fD` — delete current file and close its buffer |
 
 All cycle keymaps respect `v:count1`, so `3<leader>nf` jumps three files
 forward.

@@ -115,13 +115,13 @@ packer.nvim / pckr.nvim: >lua
       lhs = {
         next_replace    = "<leader>nf",
         prev_replace    = "<leader>pf",
-        next_current    = "<leader>nfn",
-        prev_current    = "<leader>pfn",
+        next_current    = "<leader>nl",
+        prev_current    = "<leader>pl",
         next_background = "<leader>nF",
         prev_background = "<leader>pF",
-        next_vsplit     = "<leader>NF",
-        prev_vsplit     = "<leader>PF",
-        delete          = "<leader>dcf",
+        next_vsplit     = "<leader>nv",
+        prev_vsplit     = "<leader>pv",
+        delete          = "<leader>fD",
       },
     },
     commands = true,
@@ -269,7 +269,7 @@ keymaps.cycle ~
   Default: `true`.
 
 keymaps.delete ~
-  Master switch: register `<leader>dcf`. Default: `true`.
+  Master switch: register `<leader>fD`. Default: `true`.
 
 keymaps.lhs ~
   Per-key `lhs` overrides. Set an entry to `false` to disable just that one
@@ -643,18 +643,18 @@ Cycle keymaps (`keymaps.cycle = true`): ~
 
   `<leader>nf`   `:File next` (replace)
   `<leader>pf`   `:File prev` (replace)
-  `<leader>nfn`  `:File next` (current)
-  `<leader>pfn`  `:File prev` (current)
+  `<leader>nl`   `:File next` (current)
+  `<leader>pl`   `:File prev` (current)
   `<leader>nF`   `:File next` (background)
   `<leader>pF`   `:File prev` (background)
-  `<leader>NF`   `:File next` (vsplit)
-  `<leader>PF`   `:File prev` (vsplit)
+  `<leader>nv`   `:File next` (vsplit)
+  `<leader>pv`   `:File prev` (vsplit)
 
 All cycle keymaps respect `v:count1`.
 
 Delete keymap (`keymaps.delete = true`): ~
 
-  `<leader>dcf`  `:File delete`
+  `<leader>fD`   `:File delete`
 
 Disable or remap a single key without touching the rest of the family: >lua
   require("fileops").setup({

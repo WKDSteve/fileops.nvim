@@ -41,7 +41,7 @@ return {
   {
     id = "fileops.delete",
     title = ":File delete moves the file to the trash, or removes it for good, asking first when the buffer is unsaved",
-    surface = { "command:File delete", "binding:<leader>dcf", "config:delete.mode" },
+    surface = { "command:File delete", "binding:<leader>fD", "config:delete.mode" },
     docs = "docs/FEATURES/OPERATIONS.md",
   },
   {

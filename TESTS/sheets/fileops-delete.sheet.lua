@@ -1,5 +1,5 @@
--- Live check: `:File delete` and the `<leader>dcf` key on a modified buffer, a clean buffer and with
--- the hook (task fileops.nvim/testblatt-bindings-checkliste, binding <leader>dcf; section 3 of
+-- Live check: `:File delete` and the `<leader>fD` key on a modified buffer, a clean buffer and with
+-- the hook (task fileops.nvim/testblatt-bindings-checkliste, binding <leader>fD; section 3 of
 -- ALL/manual-test-checklists/fileops.md). The OS trash is stubbed (TESTS/sheets/_helpers.lua).
 local Q = [[_G.float_text():find("Buffer has unsaved changes", 1, true) ~= nil]]
 local KEPT = [[_G.get("gone.txt") == "disk" and _G.here() == "gone.txt" and _G.text() == "unsaved"]]
@@ -83,7 +83,7 @@ local steps = {
     note = "two files, the one to delete has unsaved changes; delete_force bound for this sheet",
   },
 }
-local list_c = { { ":File delete<CR>", ":File delete" }, { " dcf", "<leader>dcf" } }
+local list_c = { { ":File delete<CR>", ":File delete" }, { " fD", "<leader>fD" } }
 for i_c = 1, #list_c do
   local c = list_c[i_c]
   local list_step = both(c[1], c[2])
@@ -112,7 +112,7 @@ steps[#steps + 1] = { lua = [[_G.veto = false]] }
 return {
   id = "fileops.delete",
   feature = "fileops.delete",
-  title = "fileops.nvim: :File delete and <leader>dcf, confirm, cancel, hook, forced",
+  title = "fileops.nvim: :File delete and <leader>fD, confirm, cancel, hook, forced",
   task = "fileops.nvim/manual-checklist-run",
   engine = "rpc",
   sizes = { { rows = 24, cols = 80 } },

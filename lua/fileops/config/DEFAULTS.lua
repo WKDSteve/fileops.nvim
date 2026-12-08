@@ -69,13 +69,13 @@ return {
     lhs = {
       next_replace = "<leader>nf",
       prev_replace = "<leader>pf",
-      next_current = "<leader>nfn",
-      prev_current = "<leader>pfn",
+      next_current = "<leader>nl",
+      prev_current = "<leader>pl",
       next_background = "<leader>nF",
       prev_background = "<leader>pF",
-      next_vsplit = "<leader>NF",
-      prev_vsplit = "<leader>PF",
-      delete = "<leader>dcf",
+      next_vsplit = "<leader>nv",
+      prev_vsplit = "<leader>pv",
+      delete = "<leader>fD",
 
       -- Unset by default. These actions were reachable only as `:File …`
       -- subcommands; making a key *possible* is a different thing from

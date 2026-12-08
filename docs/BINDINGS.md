@@ -15,13 +15,19 @@ remap). See [`bindings/keymaps.lua`](../lua/fileops/bindings/keymaps.lua).
 |---|---|---|---|
 | `<leader>nf` | `next_replace` | n | Next file (replace) |
 | `<leader>pf` | `prev_replace` | n | Previous file (replace) |
-| `<leader>nfn` | `next_current` | n | Next file (stay listed) |
-| `<leader>pfn` | `prev_current` | n | Previous file (stay listed) |
+| `<leader>nl` | `next_current` | n | Next file (stay listed) |
+| `<leader>pl` | `prev_current` | n | Previous file (stay listed) |
 | `<leader>nF` | `next_background` | n | Next file (background) |
 | `<leader>pF` | `prev_background` | n | Previous file (background) |
-| `<leader>NF` | `next_vsplit` | n | Next file (vsplit) |
-| `<leader>PF` | `prev_vsplit` | n | Previous file (vsplit) |
-| `<leader>dcf` | `delete` | n | Delete current file + close buffer |
+| `<leader>nv` | `next_vsplit` | n | Next file (vsplit) |
+| `<leader>pv` | `prev_vsplit` | n | Previous file (vsplit) |
+| `<leader>fD` | `delete` | n | Delete current file + close buffer |
+
+Changed 2026-12-08: `<leader>nfn`/`<leader>pfn` are now `<leader>nl`/`<leader>pl`,
+`<leader>NF`/`<leader>PF` are `<leader>nv`/`<leader>pv`, and `<leader>dcf` is
+`<leader>fD`. Each old key had a shorter key in front of it (`<leader>nf`,
+`<leader>pf`, or gitsuite.nvim's `<leader>dc`), so that shorter key
+waited `timeoutlen` before it fired. No default key is now the start of another.
 
 ### Unset by default (2026-08-24)
 

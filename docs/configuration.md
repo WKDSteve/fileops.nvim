@@ -55,20 +55,20 @@ require("fileops").setup({
   keymaps = {
     enable = true,   -- false (or `keymaps = false`): bind no keymap at all
     cycle  = true,   -- master switch: <leader>nf/pf family
-    delete = true,   -- master switch: <leader>dcf
+    delete = true,   -- master switch: <leader>fD
     -- Per-key overrides: set an entry to `false` to disable just that one
     -- keymap, or to a different string to remap it. Master switches above
     -- still gate the whole family.
     lhs = {
       next_replace    = "<leader>nf",
       prev_replace    = "<leader>pf",
-      next_current    = "<leader>nfn",
-      prev_current    = "<leader>pfn",
+      next_current    = "<leader>nl",
+      prev_current    = "<leader>pl",
       next_background = "<leader>nF",
       prev_background = "<leader>pF",
-      next_vsplit     = "<leader>NF",
-      prev_vsplit     = "<leader>PF",
-      delete          = "<leader>dcf",
+      next_vsplit     = "<leader>nv",
+      prev_vsplit     = "<leader>pv",
+      delete          = "<leader>fD",
     },
   },
   commands = true,   -- Register :File

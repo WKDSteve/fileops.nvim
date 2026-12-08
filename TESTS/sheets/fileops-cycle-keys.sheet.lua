@@ -38,12 +38,12 @@ local vs_a = [[_G.wins() == 2 and _G.listed("a.lua") and _G.here() == "b.lua"]]
 local cases = {
   { " nf", [[_G.here() == "c.lua" and not _G.listed("b.lua")]], "<leader>nf: replace" },
   { " pf", [[_G.here() == "a.lua" and not _G.listed("b.lua")]], "<leader>pf: replace" },
-  { " nfn", [[_G.here() == "c.lua" and _G.listed("b.lua")]], "<leader>nfn: stays listed" },
-  { " pfn", [[_G.here() == "a.lua" and _G.listed("b.lua")]], "<leader>pfn: stays listed" },
+  { " nl", [[_G.here() == "c.lua" and _G.listed("b.lua")]], "<leader>nl: stays listed" },
+  { " pl", [[_G.here() == "a.lua" and _G.listed("b.lua")]], "<leader>pl: stays listed" },
   { " nF", bg_c, "<leader>nF: background" },
   { " pF", bg_a, "<leader>pF: background" },
-  { " NF", vs_c, "<leader>NF: vsplit" },
-  { " PF", vs_a, "<leader>PF: vsplit" },
+  { " nv", vs_c, "<leader>nv: vsplit" },
+  { " pv", vs_a, "<leader>pv: vsplit" },
 }
 local list_c = cases
 for i_c = 1, #list_c do
@@ -57,7 +57,7 @@ end
 
 -- A count works as on the command.
 steps[#steps + 1] = { lua = [[_G.start(); _G.open("a.lua")]] }
-steps[#steps + 1] = { keys = "2 nfn", note = "2<leader>nfn" }
+steps[#steps + 1] = { keys = "2 nl", note = "2<leader>nl" }
 steps[#steps + 1] = { wait = [[_G.here() == "c.lua"]], note = "the count skips" }
 
 -- Nothing else is bound: the plugin ships these possible, not claimed.
@@ -65,7 +65,7 @@ steps[#steps + 1] = {
   expect = [[#vim.iter(vim.api.nvim_get_keymap("n")):filter(function(m)
     return (m.desc or ""):find("fileops", 1, true) ~= nil
   end):totable() == 9]],
-  note = "exactly nine fileops keys: the eight cycle keys and <leader>dcf",
+  note = "exactly nine fileops keys: the eight cycle keys and <leader>fD",
 }
 local unbound = {
   "<leader>nfg",
