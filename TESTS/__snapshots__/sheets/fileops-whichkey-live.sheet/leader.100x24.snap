@@ -21,8 +21,8 @@ mode: n
 16|~
 17|~
 18|
-19|     d ➜   +1 keymap             N ➜   +1 keymap             P ➜   +1 keymap
-20|     n ➜ 󰈔 +fileops: next file   p ➜ 󰈔 +fileops: prev file
+19|     f ➜   +1 keymap             p ➜ 󰈔 +fileops: prev file
+20|     n ➜ 󰈔 +fileops: next file
 21|
 22|  󱁐                                       󱊷  close  󰁮 back
 23|~
@@ -46,8 +46,8 @@ mode: n
 16|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 17|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 18|cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-19|cccccddeeccfffffffffffffffffffcccddeeccfffffffffffffffffffcccddeeccfffffffffffffffffffcccccccccccccc
-20|cccccddeeggfffffffffffffffffffcccddeeggfffffffffffffffffffcccccccccccccccccccccccccccccccccccccccccc
+19|cccccddeeccfffffffffffffffffffcccddeeggfffffffffffffffffffcccccccccccccccccccccccccccccccccccccccccc
+20|cccccddeeggfffffffffffffffffffcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 21|cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 22|cffffcccccccccccccccccccccccccccccccccccccddeeeeeeccdeeeeecccccccccccccccccccccccccccccccccccccccccc
 23|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
