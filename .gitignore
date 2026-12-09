@@ -15,3 +15,6 @@ docs/map/
 
 # Pictures of the `shot` steps of the test sheets (testing.nvim docs/SHEETS.md), the input of a person or AI judge.
 /TESTS/sheets/out/
+
+# Agent worktrees (marksman reads only .gitignore)
+.claude/worktrees/
