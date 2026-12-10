@@ -364,7 +364,7 @@ gitsuite_events.enable ~
   is a no-op without gitsuite.nvim installed. Default: `true`.
 
 ==============================================================================
-5. THE :File COMMAND                                        *fileops-command*
+5. THE :File COMMAND                                *:File* *fileops-command*
 
 >
   :[count]File[!] {subcommand} [args…]
