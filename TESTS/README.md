@@ -26,9 +26,8 @@ explorer integration below) is reported as a skip, never as green; pass
 
 A spec is a file `TESTS/<name>_spec.lua` returning `function(H) H.run_preserved(spec) end`,
 where `spec(H)` is the body;
-testing.nvim discovers it by name. The `specs` list in `run.lua` (read, never
-executed) is kept in sync with the files, so a new spec is added to that list
-too. The suite shares one Neovim process but no spec may depend on the order
+testing.nvim discovers it by name and runs the files in discovery order (sorted
+by path). The suite shares one Neovim process but no spec may depend on the order
 (`--shuffle` must stay green): a spec sets up what it asserts on itself. `H` is the shared harness:
 
 | Helper | What it does |
@@ -96,7 +95,6 @@ another with respect to them.
 | File | Covers |
 | --- | --- |
 | `harness.lua` | The assertions and helpers above. |
-| `run.lua` | Legacy runner, no longer executed; testing.nvim reads its `specs` list as an order hint (no spec depends on the order). |
 | `minimal_init.lua` | Puts this repo, testing.nvim and lib.nvim on the runtimepath for isolated child runs; fails loudly (all four searched places) when one is missing. |
 | `config_spec.lua` | `config/`: defaults, deep merge, the deliberately unset keymaps. |
 | `notify_spec.lua` | `util/notify.lua`: the prefix, the levels, and `report()`'s relay contract. |
@@ -290,8 +288,8 @@ find them the same way (`TESTS/sheets/_deps.lua`).
 
 ## Adding a spec
 
-Create `<name>_spec.lua` returning `function(H) … end` and add its filename
-to the `specs` list in `run.lua`. Build fixtures with `H.tmpdir()` /
+Create `<name>_spec.lua` returning `function(H) … end`; testing.nvim
+discovers it by its suffix. Build fixtures with `H.tmpdir()` /
 `H.write_file`, assert the *reported* error on a failure path (not just that
 something failed), and restore anything global the spec touches — the working
 directory, a stubbed module, an autocmd group, `vim.notify`.

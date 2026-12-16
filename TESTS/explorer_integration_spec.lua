@@ -16,9 +16,9 @@ local function spec(H, added)
   local ok = H.ok
 
   -- This repo's own root, resolved from THIS FILE's location rather than
-  -- `vim.fn.getcwd()` — usrcmds_spec.lua (runs earlier in run.lua's list)
-  -- exercises `:File cd`, which changes Neovim's cwd for the rest of the
-  -- session, same reason run.lua itself resolves its `dir` this way.
+  -- `vim.fn.getcwd()`: usrcmds_spec.lua exercises `:File cd`, which changes
+  -- Neovim's cwd, and the suite shares one editor (isolated = "none"); the
+  -- file's own location does not depend on any other spec.
   local this_dir = debug.getinfo(1, "S").source:sub(2):match("(.*[/\\])") or "./"
   -- `this_dir` is `<repo>/TESTS/`: `:p` keeps the trailing slash, the first `:h` only drops it
   -- (leaving `<repo>/TESTS`), the second reaches `<repo>`.

@@ -71,8 +71,8 @@ Work in a scratch directory. Several subcommands delete files.
 `TESTS/` is a headless spec suite run by
 [testing.nvim](https://github.com/WKDSteve/testing.nvim): each `*_spec.lua`
 returns a function that receives the shared harness (`TESTS/harness.lua`), and
-the `specs` list in `TESTS/run.lua` is the order hint testing.nvim reads (never
-executed, and no spec depends on the order — new specs go there too). Run it
+testing.nvim discovers the files by their suffix and runs them in discovery order
+(sorted by path; no spec depends on the order). Run it
 from the repo root with
 
 ```sh
