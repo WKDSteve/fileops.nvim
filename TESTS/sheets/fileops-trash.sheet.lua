@@ -1,6 +1,6 @@
 -- Feature sheet: `:File delete` with the default `delete.mode = "trash"` hands the file to the OS trash through
 -- lib.nvim's trash (PowerShell's recycle bin on Windows, `gio trash` on Linux). The trash programs are recording
--- stand-ins (`fakes`): the sheet proves what is called, never touches the real trash. On macOS the call goes through
+-- stand-ins (`fakes`): the sheet proves what is called, never touches the real trash (fileops-trash-real does, on Windows). On macOS the call goes through
 -- a login shell whose PATH puts the real osascript first, so there the helpers' stub stays.
 local CALLED = [[(function()
   local fakes = require("testing.fake_programs")
@@ -46,5 +46,4 @@ return {
     { expect = CALLED, note = "the trash program got the file" },
     { expect = [[_G.here() == "other.txt"]], note = "the window went to the other file" },
   },
-  manual = { "the file really lands in the OS trash (the sheet records the call only): look there" },
 }

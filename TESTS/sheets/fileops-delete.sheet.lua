@@ -117,7 +117,4 @@ return {
   engine = "rpc",
   sizes = { { rows = 24, cols = 80 } },
   steps = steps,
-  manual = {
-    'delete.mode = "trash": the file really lands in the OS trash (the sheet stubs it): look there',
-  },
 }
