@@ -18,7 +18,7 @@ lua/fileops/
     notify.lua            "[fileops] " prefixed notifier; upgrades to
                            lib.nvim.notify when lib.nvim is installed
     git.lua                Argv-only git helpers (is_tracked/mv/rm) for git_aware,
-                           plus async twins (is_tracked_async/mv_async/rm_async)
+                           plus is_tracked_async
     excmd.lua              File-taking Ex commands run on the path as given
                            (nvim_cmd with magic.file = false), so an already
                            resolved path is not expanded a second time

@@ -9,17 +9,13 @@
 ---with a single consumer, adding one is not (yet) shared infrastructure
 ---(`TOOL-PLACEMENT.md` Fall 4).
 ---
----Each blocking function (`is_tracked`/`mv`/`rm`) has an `_async` twin with
----the same argv/cwd contract, built on `vim.system`'s callback form instead
----of `:wait()`, for callers that must not block the UI thread.
----
---- CDX: the `_async` twins have no production caller — `features/on_hold.lua`
---- needs a blame->show chain plus an `is-inside-work-tree` probe and rolls its
---- own local async helpers instead. Kept because `git_async_spec.lua` exercises
---- them as deliberate public API. `is_tracked_async` stays its own vim.system
---- call rather than lib.nvim.git.is_tracked wrapped in vim.schedule() (which
---- would not actually be async, just synchronous work pretending to be) --
---- lib.nvim.git has no async is_tracked to delegate to instead.
+---`is_tracked` has an `_async` twin with the same argv/cwd contract, built on
+---`vim.system`'s callback form instead of `:wait()`, for callers that must not
+---block the UI thread (`ops/file.lua` delete, `features/on_hold.lua`).
+---`mv`/`rm` have no async twin: no caller needs one.
+---`is_tracked_async` stays its own vim.system call rather than
+---lib.nvim.git.is_tracked wrapped in vim.schedule() (which would not actually
+---be async) -- lib.nvim.git has no async is_tracked to delegate to.
 local M = {}
 
 local fn = vim.fn
@@ -79,7 +75,7 @@ function M.rm(path, git_cmd)
 end
 
 -- ─── Async variants ─────────────────────────────────────────────────────────
--- Same argv/cwd contract as the blocking functions above, but built on
+-- Same argv/cwd contract as the blocking `is_tracked` above, but built on
 -- `vim.system`'s callback form instead of `:wait()`, so the caller never
 -- blocks the UI thread on a slow filesystem (network shares, WSL interop) or
 -- a large repo. `vim.system`'s callback runs off the main loop, so every `cb`
@@ -109,59 +105,6 @@ function M.is_tracked_async(path, cb, git_cmd)
   if not ok then
     vim.schedule(function()
       cb(false)
-    end)
-  end
-end
-
----Async form of `M.mv`.
----@param old string  Absolute source path.
----@param new string  Absolute destination path.
----@param cb fun(ok: boolean, err: string|nil)
----@param git_cmd? string
----@return nil
-function M.mv_async(old, new, cb, git_cmd)
-  git_cmd = git_cmd or "git"
-  local dir = fn.fnamemodify(old, ":p:h")
-  local ok = pcall(function()
-    vim.system({ git_cmd, "mv", "-f", "--", old, new }, { text = true, cwd = dir }, function(res)
-      vim.schedule(function()
-        if res.code ~= 0 then
-          cb(false, (res.stderr ~= "" and res.stderr) or "git mv failed")
-        else
-          cb(true, nil)
-        end
-      end)
-    end)
-  end)
-  if not ok then
-    vim.schedule(function()
-      cb(false, "git mv failed to start")
-    end)
-  end
-end
-
----Async form of `M.rm`.
----@param path string  Absolute path.
----@param cb fun(ok: boolean, err: string|nil)
----@param git_cmd? string
----@return nil
-function M.rm_async(path, cb, git_cmd)
-  git_cmd = git_cmd or "git"
-  local dir = fn.fnamemodify(path, ":p:h")
-  local ok = pcall(function()
-    vim.system({ git_cmd, "rm", "-f", "--", path }, { text = true, cwd = dir }, function(res)
-      vim.schedule(function()
-        if res.code ~= 0 then
-          cb(false, (res.stderr ~= "" and res.stderr) or "git rm failed")
-        else
-          cb(true, nil)
-        end
-      end)
-    end)
-  end)
-  if not ok then
-    vim.schedule(function()
-      cb(false, "git rm failed to start")
     end)
   end
 end

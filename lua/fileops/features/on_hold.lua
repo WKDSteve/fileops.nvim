@@ -137,7 +137,7 @@ end
 ---@internal
 ---Async: never blocks the UI thread, even on a slow filesystem (network
 ---share, WSL interop) or a large repo — `cb` runs on the next main-loop tick
----via `vim.schedule`, exactly like `util/git.lua`'s `_async` twins.
+---via `vim.schedule`, exactly like `util/git.lua`'s `is_tracked_async`.
 ---@param git_cmd string
 ---@param cwd string  Directory to run git in — the buffer's own directory, not
 ---Neovim's (possibly unrelated) global cwd. See `util/git.lua`, which uses
@@ -148,31 +148,6 @@ local function in_git_repo_async(git_cmd, cwd, cb)
   local ok = pcall(function()
     vim.system(
       { git_cmd, "rev-parse", "--is-inside-work-tree" },
-      { text = true, cwd = cwd },
-      function(res)
-        vim.schedule(function()
-          cb(res.code == 0)
-        end)
-      end
-    )
-  end)
-  if not ok then
-    vim.schedule(function()
-      cb(false)
-    end)
-  end
-end
-
----@internal
----@param git_cmd string
----@param file string
----@param cwd string
----@param cb fun(tracked: boolean)
----@return nil
-local function is_tracked_async(git_cmd, file, cwd, cb)
-  local ok = pcall(function()
-    vim.system(
-      { git_cmd, "ls-files", "--error-unmatch", "--", file },
       { text = true, cwd = cwd },
       function(res)
         vim.schedule(function()
@@ -519,12 +494,12 @@ function M.setup(cfg)
         return
       end
       if cfg.only_tracked then
-        is_tracked_async(git, file, dir, function(tracked)
+        require("fileops.util.git").is_tracked_async(file, function(tracked)
           if not tracked or not still_valid() then
             return
           end
           schedule_run()
-        end)
+        end, git)
       else
         schedule_run()
       end

@@ -1,11 +1,11 @@
--- TESTS/git_async_spec.lua — util/git.lua: is_tracked_async/mv_async/rm_async
+-- TESTS/git_async_spec.lua — util/git.lua: is_tracked_async
 -- against a real temp git repo. Mirrors git_spec.lua's blocking coverage; the
--- point here is only that the async twins agree with it and never block the
+-- point here is only that the async twin agrees with it and never block the
 -- caller past the callback (waited for via vim.wait, same as any other
 -- vim.system callback consumer would).
 
 local function spec(H)
-  local eq, ok = H.eq, H.ok
+  local ok = H.ok
   local git = require("fileops.util.git")
 
   local dir = H.tmpdir()
@@ -58,34 +58,6 @@ local function spec(H)
   ok(not await(function(cb)
     git.is_tracked_async(untracked_path, cb)
   end), "is_tracked_async: false for a never-added file")
-
-  -- mv_async: renames on disk AND keeps the new name tracked
-  local dest_path = dir .. "renamed.txt"
-  local mv_ok, mv_err = await(function(cb)
-    git.mv_async(tracked_path, dest_path, cb)
-  end)
-  ok(mv_ok, "mv_async succeeds: " .. tostring(mv_err))
-  eq(vim.fn.filereadable(tracked_path), 0, "mv_async: old path no longer exists")
-  eq(vim.fn.filereadable(dest_path), 1, "mv_async: new path exists")
-  ok(
-    await(function(cb)
-      git.is_tracked_async(dest_path, cb)
-    end),
-    "mv_async: new path is still tracked"
-  )
-
-  -- rm_async: removes from disk and the index
-  local rm_ok, rm_err = await(function(cb)
-    git.rm_async(dest_path, cb)
-  end)
-  ok(rm_ok, "rm_async succeeds: " .. tostring(rm_err))
-  eq(vim.fn.filereadable(dest_path), 0, "rm_async: file removed from disk")
-  local status = run("git", "status", "--porcelain")
-  eq(
-    status.stdout:match("renamed%.txt"),
-    nil,
-    "rm_async: no longer shows up in git status (fully removed)"
-  )
 end
 
 return function(H)
