@@ -129,6 +129,62 @@ local function spec(H)
     ok(not vim.api.nvim_buf_is_valid(buf), "the buffer closes once the file is in the trash")
   end
 
+  -- git_aware: the `git ls-files` that decides the " (git-tracked)" suffix runs in the background too,
+  -- and the trash program starts only after it answered. Before, `delete_path_from_disk` asked
+  -- `git.is_tracked` synchronously: a git start (80 ms and more, measured) with the editor frozen.
+  do
+    local dir = H.tmpdir()
+    local victim = dir .. "git_async_trash.txt"
+    H.write_file(victim, "bye")
+    H.edit(victim)
+    local buf = vim.api.nvim_get_current_buf()
+
+    local git = require("fileops.util.git")
+    local orig_sync, orig_async = git.is_tracked, git.is_tracked_async
+    local answer_git = nil
+    git.is_tracked = function()
+      error("delete_current_async must not wait for git")
+    end
+    git.is_tracked_async = function(_, cb)
+      answer_git = cb -- the git process "still runs": answered below
+    end
+    local pending = nil
+    local restore = H.stub("lib.nvim.fs.trash", {
+      trash = function(_, cb)
+        pending = cb
+      end,
+      trash_blocking = function()
+        error("delete_current_async must not wait for the trash program")
+      end,
+    })
+
+    local result = nil
+    file.delete_current_async({ mode = "trash", git_aware = true }, function(d_ok, msg)
+      result = { d_ok, msg }
+    end)
+
+    ok(answer_git ~= nil, "git is asked in the background")
+    eq(pending, nil, "the trash program waits for git's answer")
+    eq(result, nil, "the call returned before git answered")
+
+    answer_git(true)
+    ok(pending ~= nil, "git answered: the trash program started")
+    fn.delete(victim)
+    pending(true, nil)
+    vim.wait(1000, function()
+      return result ~= nil
+    end)
+    restore()
+    git.is_tracked, git.is_tracked_async = orig_sync, orig_async
+
+    ok(result and result[1], "the delete reports success: " .. vim.inspect(result))
+    ok(
+      tostring(result and result[2]):find("(git-tracked)", 1, true) ~= nil,
+      "the message still says the file was git-tracked: " .. tostring(result and result[2])
+    )
+    ok(not vim.api.nvim_buf_is_valid(buf), "the buffer closes once the file is in the trash")
+  end
+
   -- A trash program that cannot even be started (spawn throws) reports a failure and does not
   -- leave the file locked: before, every later delete of it answered "already being deleted".
   do

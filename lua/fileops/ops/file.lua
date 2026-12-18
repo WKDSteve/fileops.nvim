@@ -709,7 +709,7 @@ local function delete_path_from_disk(path, opts, cb)
   -- merged in `config.get().delete`) and an invalid/mistyped value must both
   -- land on the safer behavior, not on permanent, unrecoverable deletion.
   local trash = opts.mode ~= "permanent"
-  local tracked = opts.git_aware and git.is_tracked(path, opts.git_cmd)
+  local tracked = false
   local used_git = false
   local ok, err
 
@@ -725,15 +725,31 @@ local function delete_path_from_disk(path, opts, cb)
   end
 
   if trash and cb then
-    require("lib.nvim.fs.trash").trash(
-      path,
-      vim.schedule_wrap(function(t_ok, t_err)
-        cb(result(t_ok, t_err))
-      end)
-    )
+    local function start_trash()
+      require("lib.nvim.fs.trash").trash(
+        path,
+        vim.schedule_wrap(function(t_ok, t_err)
+          cb(result(t_ok, t_err))
+        end)
+      )
+    end
+    if not opts.git_aware then
+      start_trash()
+      return nil, nil
+    end
+    -- The `git ls-files` only decides the " (git-tracked)" suffix of the message here; asking it
+    -- synchronously cost a git start (80 ms and more on Windows) before the editor could go on.
+    git.is_tracked_async(path, function(is_tracked)
+      tracked = is_tracked
+      local started, start_err = pcall(start_trash)
+      if not started then
+        cb(false, "trash failed: " .. tostring(start_err))
+      end
+    end, opts.git_cmd)
     return nil, nil
   end
 
+  tracked = opts.git_aware and git.is_tracked(path, opts.git_cmd) or false
   local ropts = retry_opts(path, opts.retry)
 
   if trash then
