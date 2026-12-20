@@ -86,4 +86,6 @@ MIT — see [LICENSE](LICENSE).
 **Used by**
 
 - [pickers.nvim](https://github.com/WKDSteve/pickers.nvim): The browse mode of pickers.nvim uses the file operations of fileops.nvim (`fileops.ops.file`) when it is installed. ([picture](assets/graphs/pair/pickers.nvim--fileops.nvim.png))
+- [ui.nvim](https://github.com/WKDSteve/ui.nvim): When the last unnamed buffer of the tabufline is closed, ui.nvim asks for a name and a folder through fileops.nvim (`save_as_prompt`) when it is installed. ([picture](assets/graphs/pair/ui.nvim--fileops.nvim.png))
+- [ui.nvim](https://github.com/WKDSteve/ui.nvim): The right-click menu of ui.nvim shows a File fly-out with the entries of fileops.nvim (`fileops.integrations.menu`) when it is installed. ([picture](assets/graphs/pair/ui.nvim--fileops.nvim.png))
 <!-- connections:end -->
