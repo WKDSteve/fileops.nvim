@@ -125,6 +125,7 @@ another with respect to them.
 | `write_after_move_spec.lua` | ops/file.lua, ops/bulk.lua: a plain `:w` works after a move and a bulk rename, and no byte changes for it. |
 | `write_existing_spec.lua` | ops/file.lua: `:File write` onto an existing file without `!` leaves the buffer its name. |
 | `cycle_same_name_spec.lua` | ops/cycle.lua: two names that differ only in case. |
+| `on_hold_stale_spec.lua` | features/on_hold.lua: no preview stays where the cursor is not (git answered by hand). |
 
 `platform_spec.lua` is gone: `util/platform.lua` was removed in favour of
 `lib.nvim.cross.fs.mutate`, and that behaviour (`mkdir_p`, `copy_file`,
