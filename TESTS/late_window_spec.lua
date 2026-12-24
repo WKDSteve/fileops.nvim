@@ -4,7 +4,12 @@
 local function spec(H)
   local eq, ok = H.eq, H.ok
   local api, fn = vim.api, vim.fn
-  require("fileops").setup({ keymaps = { lhs = { next_filtered = "gz1", bulk_rename = "gz2" } } })
+  -- not `fileops.setup()`: that registers once per session, and earlier specs have called it
+  local lhs = { next_filtered = "gz1", bulk_rename = "gz2" }
+  require("fileops.bindings.keymaps").setup(
+    require("fileops.config").setup({ keymaps = { lhs = lhs } })
+  )
+  require("fileops.bindings.usrcmds").register()
 
   -- `kit.input` as it is seen from here: the answer comes when `submit` is called
   local submit
