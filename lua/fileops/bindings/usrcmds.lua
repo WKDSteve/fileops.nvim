@@ -625,7 +625,7 @@ local HANDLERS = {
         print(msg)
       end
       report(ok_, msg)
-    end, ctx.fargs[1] and require("lib.nvim.cross.fs.expand_path")(ctx.fargs[1]))
+    end, ctx.fargs[1] and file.resolve(ctx.fargs[1]))
   end,
   bulk_rename = function(ctx)
     if not ctx.fargs[1] then

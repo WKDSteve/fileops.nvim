@@ -228,6 +228,60 @@ local function spec(H)
     eq(read(dir .. lit .. "/sibling.txt.bak"), "literal", "a completed path stays in that folder")
     eq(read(dir .. "val/sibling.txt.bak"), nil, "…and does not go to the other")
 
+    -- the same further down, and for a path spelled from the root or from ~
+    H.write_file(dir .. "sub/" .. lit .. "/deep.txt", "literal")
+    H.write_file(dir .. "sub/val/deep.txt", "other")
+    H.write_file(dir .. "far/" .. lit .. "/" .. lit .. ".txt", "literal")
+    H.write_file(dir .. "far/val/val.txt", "other")
+    H.write_file(dir .. "near/here.txt", "here")
+    open(dir .. "src.txt")
+    offered = complete("sub/" .. lit .. "/dee")[1]
+    H.notifications(function()
+      vim.cmd("File touch " .. (offered or "x") .. ".new")
+    end)
+    ok(read(dir .. "sub/" .. lit .. "/deep.txt.new"), "a completed subfolder is the real one")
+    eq(read(dir .. "sub/val/deep.txt.new"), nil, "…and not the one it spells")
+
+    local ops = require("fileops.ops.file")
+    local function resolved(path)
+      return vim.fs.normalize(ops.resolve(path) or "", { expand_env = false })
+    end
+    local at = vim.fs.normalize(dir, { expand_env = false })
+    open(dir .. "near/here.txt")
+    assert((vim.uv or vim.loop).chdir(dir .. "near"))
+    local uv = vim.uv or vim.loop
+    local homedir = uv.os_homedir
+    uv.os_homedir = function()
+      return at
+    end
+    local typed_home =
+      { resolved("~/far/" .. lit .. "/n.txt"), resolved("~/new/" .. lit .. ".txt") }
+    uv.os_homedir = homedir
+    local far = at .. "/far/" .. lit
+    eq(resolved(far .. "/n.txt"), far .. "/n.txt", "absolute: an existing $NAME folder")
+    eq(resolved(far .. "/" .. lit .. ".txt"), far .. "/" .. lit .. ".txt", "absolute: …and file")
+    eq(typed_home[1], far .. "/n.txt", "from ~: an existing $NAME folder")
+    eq(typed_home[2], at .. "/new/val.txt", "from ~: what does not exist is expanded")
+    eq(
+      resolved(far .. "/new/" .. lit .. ".txt"),
+      far .. "/new/val.txt",
+      "absolute: what does not exist is expanded behind it"
+    )
+
+    restore = H.stub("lib.nvim.cross.fs.lock", {
+      report = function(path)
+        asked = path
+      end,
+    })
+    vim.cmd("File lockinfo " .. far .. "/" .. lit .. ".txt")
+    restore()
+    eq(
+      vim.fs.normalize(asked, { expand_env = false }),
+      far .. "/" .. lit .. ".txt",
+      "lockinfo: asks about that very file"
+    )
+    assert(uv.chdir(dir))
+
     -- the rename prompt is filled with the file's name: sent back as it is, it is that name
     H.write_file(dir .. lit .. ".md", "literal")
     open(dir .. lit .. ".md")

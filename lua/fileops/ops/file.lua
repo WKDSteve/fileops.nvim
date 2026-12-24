@@ -81,6 +81,33 @@ local function in_known_folder(raw)
 end
 
 ---@internal
+---Split a `raw` that starts at a known folder, at the root of a file system or
+---at `~` behind the last part of it that exists, letter for letter: that much is
+---a real path (completion offers those), and a `$NAME` in it is part of a name.
+---@param raw string
+---@return string|nil real
+---@return string|nil rest
+local function split_existing(raw)
+  local windows = fn.has("win32") == 1
+  local seps = windows and "/\\" or "/"
+  if raw:match("^~[" .. seps .. "]") then
+    raw = expand_path("~") .. raw:sub(2)
+  end
+  local real, rest = in_known_folder(raw)
+  if not real then
+    real, rest = raw:match(windows and "^(%a:[/\\]+)(.*)$" or "^(/+)(.*)$")
+  end
+  while rest and rest ~= "" do
+    local name, sep, tail = rest:match(("^([^%s]*)([%s]*)(.*)$"):format(seps, seps))
+    if not uv.fs_lstat(real .. name) then
+      break
+    end
+    real, rest = real .. name .. sep, tail
+  end
+  return real, rest
+end
+
+---@internal
 ---On Windows, the separator Neovim itself writes into a buffer name: `\`,
 ---unless 'shellslash' tells it otherwise.
 ---@param abs string
@@ -138,8 +165,8 @@ local function resolve_path(raw, base)
   if type(raw) ~= "string" or raw == "" then
     return nil
   end
-  local folder, rest = in_known_folder(raw)
-  local exp = folder and (folder .. expand_name(rest)) or expand_path(raw)
+  local real, rest = split_existing(raw)
+  local exp = real and (real .. expand_name(rest)) or expand_path(raw)
   if type(exp) ~= "string" or exp == "" then
     return nil
   end
