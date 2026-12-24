@@ -130,20 +130,33 @@ function M.confirm(path, cb)
 end
 
 ---Delete every approved asset from disk, via the same trash/permanent +
----git-awareness policy as the primary file (`fileops.ops.file.delete_path`),
----reporting one summary line rather than one notify per file.
+---git-awareness policy as the primary file (`fileops.ops.file.delete_paths_async`),
+---reporting one summary line rather than one notify per file. What could not be
+---deleted is named with its reason in one warning.
 ---@param assets FiletreeAssetCandidate[]
 ---@param opts table  The same opts `:File delete` built for the primary file.
 function M.delete(assets, opts)
   local file = require("fileops.ops.file")
-  local ok_count = 0
-  for _, c in ipairs(assets) do
-    local ok = file.delete_path(c.resolved, opts)
-    if ok then
-      ok_count = ok_count + 1
+  local paths = vim.tbl_map(function(c)
+    return c.resolved
+  end, assets)
+  local done = notify.when_slow(string.format("still deleting %d asset(s) …", #assets))
+  -- in the background: the trash program of Windows takes half a second and more
+  file.delete_paths_async(paths, opts, function(results)
+    done()
+    local ok_count, failed = 0, {}
+    for i, result in ipairs(results) do
+      if result.ok then
+        ok_count = ok_count + 1
+      else
+        failed[#failed + 1] = basenames({ assets[i] })[1] .. ": " .. tostring(result.msg)
+      end
     end
-  end
-  notify.info(string.format("cascade-deleted %d/%d asset(s)", ok_count, #assets))
+    notify.info(string.format("cascade-deleted %d/%d asset(s)", ok_count, #assets))
+    if #failed > 0 then
+      notify.warn("not deleted:\n" .. table.concat(failed, "\n"))
+    end
+  end)
 end
 
 return M

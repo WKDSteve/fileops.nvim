@@ -153,6 +153,52 @@ local function spec(H)
     require("fileops.config").setup({ delete = { mode = "permanent" } })
   end
 
+  -- ── assets that stay: one warning with the reason of each ─────────────────
+  -- before, only "cascade-deleted 0/2 asset(s)" was said, and the editor stood still for each
+  do
+    local dir = H.tmpdir()
+    H.write_file(dir .. "a.png", "a")
+    local pending
+    local restore = H.stub("lib.nvim.fs.trash", {
+      trash = function(_, cb)
+        pending = cb
+      end,
+      trash_blocking = function()
+        error("an asset must not wait for the trash program")
+      end,
+    })
+    local slow = require("fileops.util.notify")
+    local real_ms = slow.SLOW_MS
+    slow.SLOW_MS = 20
+    local seen = H.notifications(function()
+      require("fileops.integrations.filetree_assets").delete(
+        { { resolved = dir .. "a.png" }, { resolved = dir .. "gone.png" } },
+        { mode = "trash" }
+      )
+      vim.wait(200) -- the program is slow
+      pending(false, "there is no trash for it")
+      vim.wait(200)
+    end)
+    local quick = H.notifications(function()
+      require("fileops.integrations.filetree_assets").delete(
+        { { resolved = dir .. "gone.png" } },
+        { mode = "trash" }
+      )
+      vim.wait(100)
+    end)
+    ok(not H.notified(quick, "still deleting"), "assets: a quick one is not called slow")
+    slow.SLOW_MS = real_ms
+    restore()
+    eq(#seen, 3, "assets that stay: slow, the summary and one warning")
+    ok(seen[1].msg:find("still deleting 2", 1, true), "assets that stay: it says that it runs")
+    eq(seen[3].level, vim.log.levels.WARN, "assets that stay: a warning")
+    ok(
+      seen[3].msg:find("a.png: trash failed: there is no trash for it", 1, true)
+        and seen[3].msg:find("gone.png: path does not exist", 1, true),
+      "assets that stay: each with its reason: " .. seen[3].msg
+    )
+  end
+
   -- ── present, ask mode, user confirms: both deleted, dialog shown ─────────
   do
     local dir = H.tmpdir()

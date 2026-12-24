@@ -60,7 +60,7 @@ force-closes. `delete.mode = "trash"` sends the file to the OS trash/recycle
 bin (`lib.nvim.fs.trash`) instead of a permanent `fs_unlink`; `:File delete`
 and the delete keys do that without blocking the editor (the trash program,
 PowerShell on Windows, runs in the background and the buffer closes once the
-file is in the trash).
+file is in the trash). After 2 s a message says that it still runs.
 `delete.on_before_delete` runs first and can abort the deletion by returning
 `false`.
 

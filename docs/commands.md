@@ -157,6 +157,9 @@ file + force-closes the buffer directly. If `delete.on_before_delete` is
 configured, it runs first and can abort the deletion by returning `false`
 (e.g. to warn about git-tracked files).
 
+The trash program runs in the background; after 2 s a message says that it
+still does.
+
 Windows deletes a file for good when there is no recycle bin for it (a network
 drive, a bin that is switched off or too small). lib.nvim keeps the file then,
 and `:File delete` asks whether to delete it for good: "Cancel" is focused, and

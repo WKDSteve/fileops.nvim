@@ -857,6 +857,30 @@ local function switch_windows_off(bufnr)
 end
 
 ---@internal
+---What is said of a delete.
+---@param path string
+---@param trash boolean
+---@param ok boolean
+---@param err any
+---@param res table|nil  Of lib.nvim's trash.
+---@param suffix string|nil
+---@return boolean ok, string msg
+local function disk_result(path, trash, ok, err, res, suffix)
+  if ok then
+    return true,
+      (trash and "trashed " or "deleted ") .. fn.fnamemodify(path, ":t") .. (suffix or "")
+  end
+  local msg = (trash and "trash failed: " or "delete failed: ") .. explain_fs_error(err)
+  -- On Windows the file can end up under another name (its old place was taken meanwhile):
+  -- whoever looks for it needs that name.
+  local at = res and res.path
+  if at and vim.fs.normalize(at) ~= vim.fs.normalize(path) and not msg:find(at, 1, true) then
+    msg = msg .. "; it is now " .. at
+  end
+  return false, msg
+end
+
+---@internal
 ---Actually remove `path` from disk per the trash/permanent + git-awareness
 ---policy — the part of a delete that is the same whether the path came from
 ---the current buffer (`delete_current`) or was resolved some other way
@@ -885,22 +909,9 @@ local function delete_path_from_disk(path, opts, cb)
   local used_git = false
   local ok, err
 
-  ---@param d_ok boolean
-  ---@param d_err any
-  ---@return boolean ok, string msg
   local function result(d_ok, d_err, res)
-    if not d_ok then
-      local msg = (trash and "trash failed: " or "delete failed: ") .. explain_fs_error(d_err)
-      -- On Windows the file can end up under another name (its old place was taken meanwhile):
-      -- whoever looks for it needs that name.
-      local at = res and res.path
-      if at and vim.fs.normalize(at) ~= vim.fs.normalize(path) and not msg:find(at, 1, true) then
-        msg = msg .. "; it is now " .. at
-      end
-      return false, msg
-    end
     local suffix = tracked and (used_git and " (git rm)" or " (git-tracked)") or ""
-    return true, (trash and "trashed " or "deleted ") .. fn.fnamemodify(path, ":t") .. suffix
+    return disk_result(path, trash, d_ok, d_err, res, suffix)
   end
 
   if trash and cb then
@@ -1153,6 +1164,31 @@ function M.delete_current_async(opts, cb)
   end
 end
 
+---@internal
+---Why `path` is not deleted at all, or nil.
+---@param path string
+---@param opts table
+---@return string|nil
+local function delete_path_refused(path, opts)
+  if fn.filereadable(path) ~= 1 and fn.isdirectory(path) ~= 1 then
+    return "path does not exist: " .. path
+  end
+
+  -- A directory passes the existence check above but the permanent path ends
+  -- in `uv.fs_unlink`, which cannot remove one: libuv answers `EPERM` on
+  -- Windows, the retry loop reads that as a transient sharing violation and
+  -- spends its whole budget on it, and the message then blames a virus
+  -- scanner. Say what is actually wrong instead. Trashing a directory is a
+  -- different matter -- the OS trash backend handles it -- so only the
+  -- permanent path is refused here.
+  -- Kept in sync with `delete_path_from_disk`'s own trash/permanent decision:
+  -- only an explicit "permanent" takes the fs_unlink path this guards against.
+  if opts.mode == "permanent" and fn.isdirectory(path) == 1 then
+    return "delete failed: " .. path .. " is a directory"
+  end
+  return nil
+end
+
 ---Delete an arbitrary path from disk with the same trash/permanent + git-
 ---awareness policy `delete_current` applies to the current buffer's file —
 ---for a caller that resolved the path some other way and has no buffer of
@@ -1167,21 +1203,9 @@ end
 ---@return string|nil msg
 function M.delete_path(path, opts)
   opts = opts or {}
-  if fn.filereadable(path) ~= 1 and fn.isdirectory(path) ~= 1 then
-    return false, "path does not exist: " .. path
-  end
-
-  -- A directory passes the existence check above but the permanent path ends
-  -- in `uv.fs_unlink`, which cannot remove one: libuv answers `EPERM` on
-  -- Windows, the retry loop reads that as a transient sharing violation and
-  -- spends its whole budget on it, and the message then blames a virus
-  -- scanner. Say what is actually wrong instead. Trashing a directory is a
-  -- different matter -- the OS trash backend handles it -- so only the
-  -- permanent path is refused here.
-  -- Kept in sync with `delete_path_from_disk`'s own trash/permanent decision:
-  -- only an explicit "permanent" takes the fs_unlink path this guards against.
-  if opts.mode == "permanent" and fn.isdirectory(path) == 1 then
-    return false, "delete failed: " .. path .. " is a directory"
+  local refused = delete_path_refused(path, opts)
+  if refused then
+    return false, refused
   end
 
   local ok, msg = delete_path_from_disk(path, opts)
@@ -1189,6 +1213,83 @@ function M.delete_path(path, opts)
     M.notify_change("delete", path, opts)
   end
   return ok, msg
+end
+
+---`delete_path` with the result handed to `cb`: a trash delete runs without blocking the editor.
+---For a folder on Windows that matters: with 50 000 files it takes about 20 s (measured 2026-12-24).
+---A permanent delete answers before the call returns.
+---@param path string
+---@param opts? { mode?: "trash"|"permanent", git_aware?: boolean, git_warn_only?: boolean, git_cmd?: string, retry?: FileOps.RetryConfig, on_no_trash?: fun(path: string, result: table, answer: fun(yes: boolean)) }
+---@param cb fun(ok: boolean, msg: string|nil)
+function M.delete_path_async(path, opts, cb)
+  opts = opts or {}
+  local refused = delete_path_refused(path, opts)
+  if refused then
+    return cb(false, refused)
+  end
+
+  local settled = false
+  local called, err = pcall(delete_path_from_disk, path, opts, function(ok, msg)
+    settled = true
+    if ok then
+      M.notify_change("delete", path, opts)
+    end
+    cb(ok, msg)
+  end)
+  if not called then
+    if settled then
+      error(err, 0) -- not the delete's: `cb` raised
+    end
+    cb(false, "trash failed: " .. tostring(err))
+  end
+end
+
+---`delete_path_async` for several, with one trash program for all of them where lib.nvim can do that
+---(`trash_many`). Together, because Windows makes room in the Recycle Bin by throwing out what is
+---oldest there: sent one by one, the last ones could push out the first.
+---@param paths string[]
+---@param opts? table  As for `delete_path_async`.
+---@param cb fun(results: { ok: boolean, msg: string|nil }[])  One per path, same order.
+function M.delete_paths_async(paths, opts, cb)
+  opts = opts or {}
+  local results, todo, index = {}, {}, {}
+  for i, path in ipairs(paths) do
+    local refused = delete_path_refused(path, opts)
+    if refused then
+      results[i] = { ok = false, msg = refused }
+    else
+      todo[#todo + 1], index[#index + 1] = path, i
+    end
+  end
+
+  local found, lib_trash = pcall(require, "lib.nvim.fs.trash")
+  if #todo > 1 and opts.mode ~= "permanent" and found and lib_trash.trash_many then
+    return lib_trash.trash_many(todo, function(said)
+      vim.schedule(function()
+        for n, i in ipairs(index) do
+          local ok, msg = disk_result(todo[n], true, said[n].ok, said[n].err, said[n])
+          results[i] = { ok = ok, msg = msg }
+          if ok then
+            M.notify_change("delete", todo[n], opts)
+          end
+        end
+        cb(results)
+      end)
+    end)
+  end
+
+  local n = 0
+  local function step()
+    n = n + 1
+    if not todo[n] then
+      return cb(results)
+    end
+    M.delete_path_async(todo[n], opts, function(ok, msg)
+      results[index[n]] = { ok = ok, msg = msg }
+      step()
+    end)
+  end
+  step()
 end
 
 -- ─── Lock diagnosis ───────────────────────────────────────────────────────────
