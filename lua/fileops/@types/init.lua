@@ -71,7 +71,7 @@
 ---@field cd?              string|false  cd to the current file's directory.
 ---@field info?            string|false  Show file info.
 ---@field lockinfo?        string|false  Diagnose which process locks this file.
----@field bulk_rename?     string|false  Bulk rename in this directory (prompts for pattern + replacement).
+---@field bulk_rename?     string|false  Bulk rename in this directory (prompts for pattern + replacement, then previews and asks).
 
 ---@class FileOps.KeymapConfig
 ---@field enable? boolean          Master switch for all keymaps; `false` (or `keymaps = false`) binds none.

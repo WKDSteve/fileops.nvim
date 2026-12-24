@@ -11,7 +11,7 @@ return {
   steps = {
     {
       lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_helpers.lua")
-      require("fileops").setup({})
+      require("fileops").setup({ keymaps = { lhs = { bulk_rename = "<F6>" } } })
       _G.sandbox()
       local list_f = { "a.txt", "b.txt", "keep.lua", "sub/c.txt" }
       for i_f = 1, #list_f do
@@ -82,6 +82,29 @@ return {
       expect = [[_G.get("clash.md") == "new" and not _G.exists("clash.txt")]],
       note = "on request",
     },
+
+    -- the key: two prompts, then the same preview and dialog
+    {
+      lua = [[_G.put("key.txt", "key"); _G.open("a.md"); _G.notes = {}]],
+    },
+    { input = "<F6>" },
+    { wait = "_G.prompting()", note = "the pattern" },
+    { input = "^key<CR>" },
+    { wait = [[_G.prompting() and _G.float_text() == ""]], note = "the replacement" },
+    { input = "lock<CR>" },
+    { wait = "_G.dialog()", note = "the dialog asks" },
+    { expect = [[_G.noted("key.txt → lock.txt")]], note = "the preview" },
+    { input = "<Esc>", note = "declined" },
+    { wait = "not _G.dialog()" },
+    { expect = [[_G.exists("key.txt") and not _G.exists("lock.txt")]], note = "nothing renamed" },
+    { input = "<F6>" },
+    { wait = "_G.prompting()" },
+    { input = "^key<CR>" },
+    { wait = [[_G.prompting() and _G.float_text() == ""]] },
+    { input = "lock<CR>" },
+    { wait = "_G.dialog()" },
+    { input = "h<CR>", note = "Rename 1 file(s)" },
+    { wait = [[_G.get("lock.txt") == "key"]], note = "renamed" },
 
     -- nothing to do
     { lua = [[_G.notes = {}]] },

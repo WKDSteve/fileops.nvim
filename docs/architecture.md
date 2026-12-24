@@ -10,6 +10,8 @@ lua/fileops/
   bindings/
     init.lua              Orchestrates usrcmds + keymaps + autocmds
     usrcmds.lua           Single :File command with subcommand dispatch
+    bulk_confirm.lua      Bulk-rename preview + dialog, shared by the command
+                          and the bulk_rename keymap
     keymaps.lua           Per-key configurable keymap registrations (the
                            which-key group labels are a field of the spec)
     autocmds.lua           auto_mkdir/on_hold/conflict_marks registration

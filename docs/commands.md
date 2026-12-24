@@ -310,6 +310,10 @@ reload — same as `:File move`), and each successful rename fires the usual
 :File! bulk rename ^old_ new_        → overwrites existing new_* files
 ```
 
+The `bulk_rename` keymap (`keymaps.lhs.bulk_rename`, unset by default) prompts
+for the pattern and the replacement, then shows the same preview and dialog as
+the command without `!`.
+
 ## `:File cd [scope]`
 
 Change the working directory to the directory of the current buffer's file,

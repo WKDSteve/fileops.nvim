@@ -18,7 +18,6 @@
 
 local file = require("fileops.ops.file")
 local cycle = require("fileops.ops.cycle")
-local bulk = require("fileops.ops.bulk")
 local notify = require("fileops.util.notify")
 local config = require("fileops.config")
 local keymap = require("lib.nvim.bindings.keymap")
@@ -26,6 +25,8 @@ local keymap = require("lib.nvim.bindings.keymap")
 -- confirm-on-unsaved-changes step, then delete + cascade-delete-assets
 -- (filetree.nvim's refs engine, a no-op when that plugin isn't installed).
 local delete_confirm = require("fileops.bindings.delete_confirm")
+-- Shared with `:File bulk rename`: preview, dialog, rename.
+local bulk_confirm = require("fileops.bindings.bulk_confirm")
 
 local M = {}
 
@@ -90,7 +91,8 @@ end
 
 ---@internal
 ---A bulk rename is prompted rather than fixed: it needs a pattern and a
----replacement, and a bare keypress has neither.
+---replacement, and a bare keypress has neither. From there on it is
+---`:File bulk rename` without `!`: same preview, same dialog.
 ---@return nil
 local function bulk_rename()
   local kit = require("ui.kit")
@@ -104,36 +106,7 @@ local function bulk_rename()
       kit.input({
         title = ("bulk rename — replace %q with: "):format(pattern),
         on_submit = function(replacement)
-          local cfg = config.get()
-          local dir, err = cycle.get_root_dir(cfg.cycle or {})
-          if not dir then
-            notify.warn(err or "cannot determine root directory")
-            return
-          end
-          -- `cfg.bulk` is not a config section and never was, so this read
-          -- always produced `{}`: bulk's own options (`include_hidden`,
-          -- `bang`, `refresh_explorers`) are not configurable from `setup()`.
-          -- Passing the empty table outright says so, instead of looking like
-          -- a setting a reader could go and set.
-          local plan, plan_err = bulk.plan(dir, pattern, replacement or "", {})
-          if plan_err then
-            notify.error("bulk rename: " .. plan_err)
-            return
-          end
-          -- `execute` answers `(renamed_count, err)`, not `(ok, msg)`, so
-          -- `notify.report` was handed a number as its `ok` and nil as its
-          -- message -- and reports nothing at all when the message is nil.
-          -- The keymap therefore said neither "12 renamed" nor why it failed.
-          -- Same wording as the `:File bulk` path in bindings/usrcmds.lua.
-          local renamed
-          renamed, err = bulk.execute(plan, {})
-          if err then
-            notify.error(
-              ("bulk rename: %d/%d renamed, first failure: %s"):format(renamed, #plan, err)
-            )
-          else
-            notify.info(("bulk rename: %d file(s) renamed"):format(renamed))
-          end
+          bulk_confirm.run(pattern, replacement, false)
         end,
       })
     end,

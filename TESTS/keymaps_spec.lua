@@ -243,28 +243,106 @@ local function spec(H)
     eq(fn.expand("%:t"), "a.lua", "a blank glob answer cancels the navigation")
     restore_kit()
 
-    -- bulk_rename chains two prompts (pattern, then replacement) and reports
-    -- the count — the keymap has no other way to say what happened.
+    -- bulk_rename chains two prompts (pattern, then replacement), then goes
+    -- through the preview and the dialog of `:File bulk rename`.
     local bdir = H.tmpdir()
     H.write_file(bdir .. "note_1.txt", "1")
     H.write_file(bdir .. "note_2.txt", "2")
     H.edit(bdir .. "note_1.txt")
-    local titles = {}
-    local replies = { "^note_", "memo_" }
-    restore_kit = H.stub("ui.kit", {
-      input = function(o)
-        titles[#titles + 1] = o.title
-        o.on_submit(table.remove(replies, 1))
-      end,
-    })
-    local bulk_out = H.notifications(function()
-      actions.bulk_rename.rhs()
-    end)
-    restore_kit()
+    -- Headless: there is a UI as far as the dialog can tell, except where the
+    -- no-UI path itself is checked.
+    local real_list_uis = vim.api.nvim_list_uis
+    local ui_attached = true
+    vim.api.nvim_list_uis = function()
+      return ui_attached and { {} } or {}
+    end
+    ---Press the key, answer both prompts, answer the dialog with `answer`.
+    ---@param pattern string
+    ---@param replacement string
+    ---@param answer? string|integer  A choice or its index; nil leaves it open.
+    ---@return table notes, string[] titles, table|nil asked
+    local function press(pattern, replacement, answer)
+      local titles, asked = {}, nil
+      local replies = { pattern, replacement }
+      local restore = H.stub("ui.kit", {
+        input = function(o)
+          titles[#titles + 1] = o.title
+          o.on_submit(table.remove(replies, 1))
+        end,
+        confirm = function(o)
+          asked = o
+          if answer then
+            o.on_answer(type(answer) == "number" and o.choices[answer] or answer)
+          end
+        end,
+      })
+      local notes = H.notifications(function()
+        actions.bulk_rename.rhs()
+      end)
+      restore()
+      return notes, titles, asked
+    end
+
+    local out, titles, asked = press("^note_", "memo_", nil)
     eq(#titles, 2, "bulk_rename asks for a pattern and a replacement")
     ok(titles[2]:find("^note_", 1, true) ~= nil, "…quoting the pattern in the second prompt")
-    eq(fn.filereadable(bdir .. "memo_1.txt"), 1, "bulk_rename renamed the matching files")
-    ok(H.notified(bulk_out, "2 file(s) renamed"), "…and reported how many")
+    ok(asked ~= nil, "bulk_rename asks before renaming anything")
+    ok(H.notified(out, "note_1.txt → memo_1.txt"), "…after previewing every planned rename")
+    eq(fn.filereadable(bdir .. "note_1.txt"), 1, "an unanswered dialog renames nothing")
+
+    -- The very dialog of the command, not a similar one.
+    local from_cmd = nil
+    require("fileops.bindings.usrcmds").register()
+    local restore_cmd = H.stub("ui.kit", {
+      confirm = function(o)
+        from_cmd = o
+      end,
+    })
+    local cmd_out = H.notifications(function()
+      vim.cmd("File bulk rename ^note_ memo_")
+    end)
+    restore_cmd()
+    eq(asked and asked.question, from_cmd.question, "the key asks the command's question")
+    eq(
+      vim.inspect(asked and asked.choices),
+      vim.inspect(from_cmd.choices),
+      "…with the command's choices"
+    )
+    eq(asked and asked.default, from_cmd.default, "…and the command's default")
+    eq(vim.inspect(out), vim.inspect(cmd_out), "…after the command's preview")
+
+    press("^note_", "memo_", "Cancel")
+    eq(fn.filereadable(bdir .. "note_1.txt"), 1, "cancelling the dialog renames nothing")
+
+    ui_attached = false
+    out, titles, asked = press("^note_", "memo_", 1)
+    ui_attached = true
+    eq(#titles, 2, "no UI: the prompts are the key's own")
+    eq(asked, nil, "…but no dialog is opened")
+    ok(H.notified(out, "no UI to confirm it; nothing renamed"), "…the rename is refused")
+    eq(fn.filereadable(bdir .. "note_1.txt"), 1, "…and nothing is renamed")
+
+    out = press("^note_", "memo_", 1)
+    eq(fn.filereadable(bdir .. "memo_1.txt"), 1, "confirming renames the matching files")
+    ok(H.notified(out, "2 file(s) renamed"), "…and reports how many")
+
+    -- A destination that exists: offered to skip first, as the command does.
+    H.write_file(bdir .. "note_1.txt", "new")
+    H.write_file(bdir .. "note_3.txt", "3")
+    out, titles, asked = press("^note_", "memo_", 1)
+    eq(#titles, 2, "a clash asks nothing extra before the dialog")
+    eq(asked and asked.default, "Rename 1, skip 1 existing", "a clash starts on skipping it")
+    eq(fn.readfile(bdir .. "memo_1.txt")[1], "1", "…which keeps the existing file")
+    ok(H.notified(out, "kept note_1.txt"), "…and says so")
+
+    -- `cycle.root` is about cycling: the key renames next to the file, as the
+    -- command does, not in the working directory.
+    config.setup({ cycle = { root = "cwd" } })
+    H.write_file(bdir .. "note_4.txt", "4")
+    press("^note_4", "memo_4", 1)
+    eq(fn.filereadable(bdir .. "memo_4.txt"), 1, "cycle.root does not redirect the bulk rename")
+    config.setup({})
+    vim.api.nvim_list_uis = real_list_uis
 
     -- An empty pattern cancels before anything is planned.
     restore_kit = H.stub("ui.kit", {
