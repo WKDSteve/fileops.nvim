@@ -80,8 +80,7 @@ return {
         },
         {
           repo = "WKDSteve/gitsuite.nvim",
-          -- gitsuite.nvim publishes no ci-verified: pinned to the commit of the old workflow; bump deliberately
-          ref = "96e08aa0417fa12e891402871de76cba80923399",
+          ref = "ci-verified",
           why = "only the test sheets fileops.gitsuite and fileops.on-hold-gitsuite load it (conflicts, blame)",
         },
         {
