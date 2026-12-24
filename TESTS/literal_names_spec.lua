@@ -244,6 +244,25 @@ local function spec(H)
     eq(read(dir .. lit .. ".md"), "literal", "an unchanged rename prompt renames nothing")
     eq(read(dir .. "val.md"), nil, "…and makes no val.md")
   end
+
+  -- ── a buffer in the way of a move is one of that very file ───────────────
+  do
+    local ops = require("fileops.ops.file")
+    local dir = H.tmpdir()
+    for _, at in ipairs({ { lit .. ".md", "val.md" }, { lit .. "/x.md", "val/x.md" } }) do
+      H.write_file(dir .. at[1], "literal")
+      H.write_file(dir .. "src.md", "src")
+      local other = open(dir .. at[1])
+      open(dir .. "src.md")
+      local moved, msg = ops.move(dir .. at[2], { refresh_explorers = false })
+      ok(moved, "move: onto a free name: " .. tostring(msg))
+      ok(
+        vim.api.nvim_buf_is_loaded(other),
+        "move: the buffer of another file stays open: " .. at[1]
+      )
+      eq(read(dir .. at[1]), "literal", "move: …and its file untouched")
+    end
+  end
 end
 
 return function(H)
