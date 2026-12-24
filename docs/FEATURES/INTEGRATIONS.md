@@ -32,6 +32,17 @@ its own — filetree.nvim's own `refs.outgoing_assets.enabled`/`on_delete`
 switch is the only thing that turns any of this on. See that plugin's
 `docs/FEATURES/FILEOPS.md#cascade-delete-assets` for the feature itself.
 
+Which asset is offered is filetree.nvim's judgement. A newer filetree.nvim also
+keeps what it cannot prove to be an orphan and says why itself; with an older
+one, fileops names the assets that are still referenced elsewhere.
+
+The question can stay open for any length of time, so each approved asset is
+compared once more right before its own delete (`lstat`: type, file identity,
+size, times; and where the path leads). One that was rewritten, replaced or
+turned into a link is left in place and named. With filetree.nvim's
+`refs.assets.unchanged` the comparison reaches back to before its reference
+search; without it, to the moment the search answered.
+
 - **Module:** `fileops/integrations/filetree_assets.lua` (`M.confirm`, `M.delete`)
 - **Config:** none — governed entirely by filetree.nvim's `refs.outgoing_assets`
 

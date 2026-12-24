@@ -14,10 +14,16 @@
 --- its own — filetree.nvim's own `refs.outgoing_assets.enabled`/`on_delete`
 --- switch is the only thing that turns any of this on, exactly as it already
 --- governs the same check from filetree's own `d`/trash keymap.
+---
+--- Which asset is safe to offer is the engine's call. This module adds one rule
+--- of its own: what is no longer what was offered is left in place, because the
+--- question can stay open for any length of time.
 
 local notify = require("fileops.util.notify")
 
 local M = {}
+
+local uv = vim.uv or vim.loop
 
 ---@internal
 ---filetree.nvim's refs engine, or nil when the plugin isn't installed, not
@@ -29,7 +35,8 @@ local M = {}
 ---shape: this integration is a soft dependency on purpose (see the module
 ---header), and depending on any more of filetree.nvim's internals than the
 ---two entry points it actually calls would recreate the lockstep-versioning
----problem the presence check exists to avoid.
+---problem the presence check exists to avoid. What newer versions add under
+---`refs.assets` (`report_kept`, `unchanged`) is used where it is, never required.
 ---Resolved at call time, not module load time, so this file never errors on
 ---a machine without filetree.nvim and always reflects whatever is currently
 ---on `package.loaded`.
@@ -59,6 +66,67 @@ local function basenames(assets)
   return out
 end
 
+---@internal
+---The engine's `refs.assets.<name>`, nil on a filetree.nvim without it.
+---@param engine table
+---@param name string
+---@return function|nil
+local function assets_api(engine, name)
+  local fn = type(engine.assets) == "table" and engine.assets[name]
+  return type(fn) == "function" and fn or nil
+end
+
+---@internal
+---What lies at `path` and where it leads, nil when it cannot be looked at.
+---`lstat`, so a symlink answers for itself; `realpath`, so that a folder on the
+---way turned into a link shows too.
+---@param path string
+---@return table|nil
+local function identity(path)
+  local stat = uv.fs_lstat(path)
+  local real = stat and uv.fs_realpath(path)
+  if not stat or not real then
+    return nil
+  end
+  return {
+    type = stat.type,
+    dev = stat.dev,
+    ino = stat.ino,
+    size = stat.size,
+    mtime = stat.mtime,
+    birthtime = stat.birthtime,
+    real = real,
+  }
+end
+
+---@internal
+---The question "is this still the asset that was offered?", to be asked right
+---before it is deleted. The engine's own `assets.unchanged` reaches back to
+---before its reference search; a filetree.nvim without it gets the same
+---comparison from the moment its candidates arrive, before anything is asked.
+---@param engine table
+---@param c FiletreeAssetCandidate
+---@return fun(): boolean, string?
+local function watch(engine, c)
+  local unchanged = assets_api(engine, "unchanged")
+  if unchanged then
+    return function()
+      return unchanged(c)
+    end
+  end
+  local before = identity(c.resolved)
+  return function()
+    local now = identity(c.resolved)
+    if not before or not now then
+      return false, "it cannot be looked at"
+    end
+    if not vim.deep_equal(now, before) then
+      return false, "it changed after it was checked"
+    end
+    return true
+  end
+end
+
 ---Ask (or not, per filetree's own config) whether to cascade-delete assets
 ---`path` links to. Must be called BEFORE `path` itself is deleted — the file
 ---has to still exist for the scan to read its links (same
@@ -79,18 +147,21 @@ function M.confirm(path, cb)
     local deletable, kept = {}, {}
     for _, c in ipairs(candidates) do
       if c.is_asset then
-        if c.still_referenced then
+        if c.still_referenced or c.keep_reason then
           kept[#kept + 1] = c
         else
+          c.fileops_unchanged = watch(engine, c)
           deletable[#deletable + 1] = c
         end
       end
     end
 
     -- An asset that qualifies but is still linked from some OTHER surviving
-    -- file is never offered — but shown, not silently skipped, same
-    -- reasoning as filetree's own trash dialog.
-    if #kept > 0 then
+    -- file is never offered — but shown, not silently skipped. An engine with
+    -- `report_kept` has said so by now, with the true reason (it also keeps
+    -- what it merely cannot rule out); a second line here would repeat it, and
+    -- wrongly. Without it, "still referenced" is all a kept asset can mean.
+    if #kept > 0 and not assets_api(engine, "report_kept") then
       notify.info(
         string.format(
           "%d asset(s) still referenced elsewhere, left alone: %s",
@@ -129,17 +200,37 @@ function M.confirm(path, cb)
   end)
 end
 
+---@internal
+---Whether `c` may still be deleted. Anything but a clear yes keeps it: an asset
+---that `M.confirm` never looked at, and a check that itself fails.
+---@param c FiletreeAssetCandidate
+---@return boolean same, string why
+local function still_same(c)
+  if not c.fileops_unchanged then
+    return false, "it was never looked at"
+  end
+  local called, same, why = pcall(c.fileops_unchanged)
+  if not called then
+    return false, "it could not be checked (" .. tostring(same) .. ")"
+  end
+  return same == true, why or "it could not be checked"
+end
+
 ---Delete every approved asset from disk, via the same trash/permanent +
 ---git-awareness policy as the primary file (`fileops.ops.file.delete_path`),
----reporting one summary line rather than one notify per file.
----@param assets FiletreeAssetCandidate[]
+---reporting one summary line rather than one notify per file. Each asset is
+---looked at again right before it goes: one that was rewritten, replaced or
+---turned into a link since it was offered is left in place and named.
+---@param assets FiletreeAssetCandidate[]  As `M.confirm` handed them out; any other is left in place.
 ---@param opts table  The same opts `:File delete` built for the primary file.
 function M.delete(assets, opts)
   local file = require("fileops.ops.file")
   local ok_count = 0
   for _, c in ipairs(assets) do
-    local ok = file.delete_path(c.resolved, opts)
-    if ok then
+    local same, why = still_same(c)
+    if not same then
+      notify.warn(string.format("asset left in place, %s: %s", why, c.resolved))
+    elseif file.delete_path(c.resolved, opts) then
       ok_count = ok_count + 1
     end
   end

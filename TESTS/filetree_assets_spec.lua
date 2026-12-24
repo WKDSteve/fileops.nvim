@@ -243,12 +243,262 @@ local function spec(H)
       end,
     }
 
-    vim.cmd("File delete")
+    local seen = H.notifications(function()
+      vim.cmd("File delete")
+    end)
 
     ok(not confirm_called, "still_referenced: no dialog shown -- nothing qualified")
     eq(vim.fn.filereadable(victim), 0, "still_referenced: victim still deleted")
     eq(vim.fn.filereadable(asset), 1, "still_referenced: asset never touched")
+    ok(
+      H.notified(seen, "still referenced elsewhere, left alone: shared.png"),
+      "still_referenced: an engine that says nothing itself leaves the saying to fileops: "
+        .. vim.inspect(seen)
+    )
     cleanup_stubs()
+  end
+
+  -- ── what the newer engine keeps and names, and what changes while open ───
+
+  ---A note and the assets it links, all on disk.
+  ---@param names string[]
+  local function fixture(names)
+    local dir = H.tmpdir()
+    local victim = dir .. "note.md"
+    H.write_file(victim, "# Note")
+    local paths = {}
+    for i, name in ipairs(names) do
+      paths[i] = dir .. "assets/" .. name
+      H.write_file(paths[i], "x")
+    end
+    H.edit(victim)
+    return victim, paths
+  end
+
+  ---Candidates as filetree.refs hands them out.
+  local function candidates(paths, extra)
+    local out = {}
+    for i, path in ipairs(paths) do
+      out[i] = vim.tbl_extend(
+        "force",
+        { resolved = path, is_asset = true, still_referenced = false },
+        extra or {}
+      )
+    end
+    return out
+  end
+
+  ---A `filetree.refs` double. `assets` is nil for a filetree.nvim that has
+  ---neither `assets.report_kept` nor `assets.unchanged`.
+  local function engine(mode, list, assets)
+    package.loaded["filetree.refs"] = {
+      outgoing_assets_mode = function()
+        return mode
+      end,
+      -- like the real engine, one with `report_kept` reports from in here
+      outgoing_assets = function(_path, _opts, cb)
+        if assets and assets.report_kept then
+          assets.report_kept()
+        end
+        cb(list)
+      end,
+      assets = assets,
+    }
+  end
+
+  ---Answer the assets question with "Delete assets", after `meanwhile()`.
+  local function answer_delete(meanwhile)
+    package.loaded["ui.kit"] = {
+      confirm = function(opts)
+        meanwhile()
+        opts.on_answer(opts.choices[1])
+      end,
+    }
+  end
+
+  local function count(seen, needle)
+    local n = 0
+    for _, entry in ipairs(seen) do
+      if entry.msg:find(needle, 1, true) then
+        n = n + 1
+      end
+    end
+    return n
+  end
+
+  -- the engine has said why it keeps an asset: fileops neither repeats it nor
+  -- calls an asset "referenced" that merely could not be ruled out
+  do
+    local victim, paths = fixture({ "unsure.png" })
+    local list = candidates(paths, {
+      still_referenced = true,
+      keep_reason = "the reference search could not look everywhere",
+    })
+    engine("ask", list, {
+      report_kept = function()
+        vim.notify("1 asset(s) kept, the reference search could not look everywhere: unsure.png")
+      end,
+    })
+    local seen = H.notifications(function()
+      vim.cmd("File delete")
+    end)
+
+    eq(vim.fn.filereadable(victim), 0, "unsure: the note is deleted")
+    eq(vim.fn.filereadable(paths[1]), 1, "unsure: the asset stays")
+    eq(count(seen, "still referenced"), 0, "unsure: not called referenced: " .. vim.inspect(seen))
+    eq(count(seen, "unsure.png"), 1, "unsure: named once: " .. vim.inspect(seen))
+    cleanup_stubs()
+  end
+
+  -- a reason to keep counts on its own, as in the engine's own `assets.split`
+  do
+    local _, paths = fixture({ "reason.png" })
+    engine("auto", candidates(paths, { keep_reason = "its name appears elsewhere" }))
+    vim.cmd("File delete")
+    eq(vim.fn.filereadable(paths[1]), 1, "keep_reason: never deleted")
+    cleanup_stubs()
+  end
+
+  -- the engine's own `unchanged` decides, asked right before the delete
+  for _, case in ipairs({
+    {
+      name = "changed",
+      answer = function()
+        return false, "it changed after it was checked"
+      end,
+      left = 1,
+      says = "asset left in place, it changed after it was checked: ",
+    },
+    {
+      name = "broken",
+      answer = function()
+        error("boom")
+      end,
+      left = 1,
+      says = "asset left in place, it could not be checked",
+    },
+    {
+      name = "same",
+      answer = function()
+        return true
+      end,
+      left = 0,
+    },
+  }) do
+    local _, paths = fixture({ case.name .. ".png" })
+    local list = candidates(paths)
+    local asked, answered = {}, false
+    engine("ask", list, {
+      unchanged = function(c)
+        asked[#asked + 1] = { c = c, late = answered }
+        return case.answer()
+      end,
+    })
+    answer_delete(function()
+      answered = true
+    end)
+
+    local seen = H.notifications(function()
+      vim.cmd("File delete")
+    end)
+
+    eq(#asked, 1, case.name .. ": the engine was asked once")
+    ok(asked[1].c == list[1], case.name .. ": about the candidate it handed out")
+    ok(asked[1].late, case.name .. ": asked after the question, not before")
+    eq(vim.fn.filereadable(paths[1]), case.left, case.name .. ": asset on disk")
+    if case.says then
+      ok(H.notified(seen, case.says), case.name .. ": says why: " .. vim.inspect(seen))
+    end
+    cleanup_stubs()
+  end
+
+  -- a filetree.nvim without `unchanged`: what changed while the question was
+  -- open stays. "replaced" keeps size and mtime, only the file is another one.
+  for _, case in ipairs({
+    {
+      name = "rewritten",
+      meanwhile = function(path)
+        H.write_file(path, "a new screenshot under the old name")
+      end,
+    },
+    {
+      name = "replaced",
+      -- a whole second, so the other file can be given the very same time
+      prepare = function(path)
+        assert((vim.uv or vim.loop).fs_utime(path, 1e9, 1e9))
+      end,
+      meanwhile = function(path)
+        local uv = vim.uv or vim.loop
+        local before = assert(uv.fs_stat(path))
+        local other = path .. ".new"
+        H.write_file(other, "y")
+        assert(uv.fs_utime(other, 1e9, 1e9))
+        assert(uv.fs_rename(other, path))
+        local after = assert(uv.fs_stat(path))
+        eq(after.size, before.size, "replaced: same size")
+        ok(vim.deep_equal(after.mtime, before.mtime), "replaced: same mtime")
+      end,
+    },
+  }) do
+    local victim, paths = fixture({ case.name .. ".png" })
+    if case.prepare then
+      case.prepare(paths[1])
+    end
+    engine("ask", candidates(paths))
+    answer_delete(function()
+      case.meanwhile(paths[1])
+    end)
+
+    local seen = H.notifications(function()
+      vim.cmd("File delete")
+    end)
+
+    eq(vim.fn.filereadable(victim), 0, case.name .. ": the note is deleted")
+    eq(vim.fn.filereadable(paths[1]), 1, case.name .. ": the asset stays")
+    ok(
+      H.notified(seen, "asset left in place, it changed after it was checked: " .. paths[1]),
+      case.name .. ": named: " .. vim.inspect(seen)
+    )
+    cleanup_stubs()
+  end
+
+  -- each asset is looked at right before its own delete: one changes while the
+  -- note goes to the trash, one while the asset before it does
+  do
+    require("fileops.config").setup({ delete = { mode = "trash" } })
+    local victim, paths = fixture({ "during_note.png", "first.png", "after_first.png" })
+    engine("auto", candidates(paths))
+
+    -- a double: nothing reaches the machine's trash
+    local pending, trashed = nil, {}
+    local restore = H.stub("lib.nvim.fs.trash", {
+      trash = function(_path, cb)
+        pending = cb
+      end,
+      trash_blocking = function(path)
+        trashed[#trashed + 1] = vim.fn.fnamemodify(path, ":t")
+        vim.fn.delete(path)
+        H.write_file(paths[3], "rewritten while first.png went")
+        return true, nil
+      end,
+    })
+
+    vim.cmd("File delete")
+    ok(pending ~= nil, "per asset: the trash program was started for the note")
+    H.write_file(paths[1], "rewritten while the note went to the trash")
+    vim.fn.delete(victim)
+    pending(true, nil)
+    vim.wait(1000, function()
+      return not require("fileops.ops.file").is_deleting(vim.fn.fnamemodify(victim, ":p"))
+    end)
+    vim.wait(100)
+    restore()
+
+    eq(table.concat(trashed, ","), "first.png", "per asset: only the unchanged one went")
+    eq(vim.fn.filereadable(paths[1]), 1, "per asset: changed during the note's delete, stays")
+    eq(vim.fn.filereadable(paths[3]), 1, "per asset: changed during another asset's delete, stays")
+    cleanup_stubs()
+    require("fileops.config").setup({ delete = { mode = "permanent" } })
   end
 end
 
