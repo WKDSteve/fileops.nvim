@@ -8,14 +8,16 @@ local uv = vim.uv or vim.loop
 
 ---@internal
 ---One spelling per file name: separators unified, the folder resolved (the
----file itself need not exist, and a link is not the file it points to).
+---file itself need not exist, and a link is not the file it points to). A
+---`$NAME` in it is part of the name: expanded, the buffer of another file would
+---count as the one in the way, and be closed.
 ---@param path string
 ---@return string
 local function key(path)
-  local abs = vim.fs.normalize(fn.fnamemodify(path, ":p"))
+  local abs = vim.fs.normalize(fn.fnamemodify(path, ":p"), { expand_env = false })
   local dir, tail = abs:match("^(.*)/([^/]*)$")
   local real = dir and dir ~= "" and uv.fs_realpath(dir)
-  local out = real and (vim.fs.normalize(real) .. "/" .. tail) or abs
+  local out = real and (vim.fs.normalize(real, { expand_env = false }) .. "/" .. tail) or abs
   return fn.has("win32") == 1 and fn.tolower(out) or out
 end
 
