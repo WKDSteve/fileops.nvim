@@ -13,13 +13,19 @@ local function spec(H)
     fd:close()
     return s
   end
+  -- the bytes as given: `H.write_file` ends its lines with CRLF on Windows
+  local function put(path, text)
+    local fd = assert(io.open(path, "wb"))
+    fd:write(text)
+    fd:close()
+  end
   local function write()
     return pcall(function()
       vim.cmd("silent write")
     end)
   end
 
-  H.write_file(dir .. "a.txt", "one\n")
+  put(dir .. "a.txt", "one\n")
   H.edit(dir .. "a.txt")
   ok(file.move("b.txt"), "move")
   api.nvim_buf_set_lines(0, 0, -1, false, { "two" })
@@ -45,9 +51,9 @@ local function spec(H)
   ok(write(), "... and :w works there")
 
   -- changed by someone else since it was read: their text stays, and E13 warns
-  H.write_file(dir .. "x.txt", "mine\n")
+  put(dir .. "x.txt", "mine\n")
   H.edit(dir .. "x.txt")
-  H.write_file(dir .. "x.txt", "theirs\n")
+  put(dir .. "x.txt", "theirs\n")
   ok(file.move("y.txt"), "move of a file changed on disk")
   eq(bytes("y.txt"), "theirs\n", "... does not write over the change")
 end
