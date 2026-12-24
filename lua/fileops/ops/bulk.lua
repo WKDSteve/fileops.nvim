@@ -494,6 +494,7 @@ function M.execute(plan, opts)
   local function move(from, to, overwrite)
     local kf, kt = key(from), key(to)
     local overwritten = {}
+    local taken = "destination already exists (use ! to overwrite): " .. to
     if kt ~= kf then
       if pending[kt] then
         return false, "the destination is a file of this batch that was not renamed: " .. to
@@ -504,7 +505,7 @@ function M.execute(plan, opts)
           return false, "the destination is a directory: " .. to
         end
         if not (overwrite or opts.bang) then
-          return false, "destination already exists (use ! to overwrite): " .. to
+          return false, taken
         end
         overwritten = bufs_with(kt)
         for _, b in ipairs(overwritten) do
@@ -515,8 +516,14 @@ function M.execute(plan, opts)
       end
     end
 
-    local ok, err = fsops.rename_file(from, to)
+    -- What turns up after the look above stays, too (a lib.nvim that is older
+    -- ignores the option). A change of case alone finds the file itself there.
+    local excl = kt ~= kf and not (overwrite or opts.bang)
+    local ok, err = fsops.rename_file(from, to, { excl = excl })
     if not ok then
+      if excl and tostring(err):match("^EEXIST") then
+        return false, taken
+      end
       return false, ("rename failed: %s -> %s (%s)"):format(from, to, tostring(err))
     end
     pending[kf] = nil

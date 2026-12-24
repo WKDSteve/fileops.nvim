@@ -45,6 +45,11 @@ afterwards; `copy` is the silent counterpart (same validation and copy path,
 just `opts.open` forced off). Both accept `!` to overwrite an existing
 destination and share the same retry budget as rename/move.
 
+Without `!` nothing is replaced, also not a file that turns up while the
+operation runs; the same goes for rename, move and the bulk rename. It takes a
+lib.nvim whose `mutate.has_excl` is set: with an older one the destination is
+only looked at beforehand.
+
 - **Module:** `ops/file.lua` (`M.duplicate`, `M.copy`)
 - **Usercmds:** `:File[!] duplicate [%] [dest]`, `:File[!] copy [%] [dest]`
   — see [docs/commands.md](../commands.md#file-duplicate--dest)
