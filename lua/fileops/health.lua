@@ -131,6 +131,20 @@ function M.check()
     ok("gitsigns.nvim not found — on_hold falls back to previous-content preview")
   end
 
+  -- gitsuite.nvim (optional, parses and highlights conflict markers)
+  if pcall(require, "gitsuite.features.conflict") then
+    ok("gitsuite.nvim found (its parser highlights conflict markers)")
+  else
+    ok("gitsuite.nvim not found: conflict markers are highlighted by fixed patterns")
+  end
+
+  -- filetree.nvim (optional, finds the assets a deleted file leaves behind)
+  if pcall(require, "filetree.refs") then
+    ok("filetree.nvim found (:File delete can offer to delete orphaned assets, if enabled there)")
+  else
+    ok("filetree.nvim not found: :File delete does not look for orphaned assets")
+  end
+
   -- The declared external tools (docs/install.json): a pointer to
   -- `:Lib deps show`, not a second report -- the checks above already say
   -- more per tool. Silent when lib.nvim.deps is absent (an older lib.nvim).
