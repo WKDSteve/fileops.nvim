@@ -22,8 +22,8 @@ local function spec(H)
     end,
   })
 
-  local function key(lhs)
-    fn.maparg(lhs, "n", false, true).callback()
+  local function key(mapped)
+    fn.maparg(mapped, "n", false, true).callback()
   end
 
   local function read(path)
