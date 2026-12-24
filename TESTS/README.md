@@ -123,6 +123,7 @@ another with respect to them.
 | `destination_taken_spec.lua` | ops/file.lua, ops/bulk.lua: a dangling link or a folder at the destination. |
 | `destination_buffer_spec.lua` | ops/file.lua: move!/rename! onto a file that is open in a buffer. |
 | `write_after_move_spec.lua` | ops/file.lua, ops/bulk.lua: a plain `:w` works after a move and a bulk rename, and no byte changes for it. |
+| `write_existing_spec.lua` | ops/file.lua: `:File write` onto an existing file without `!` leaves the buffer its name. |
 
 `platform_spec.lua` is gone: `util/platform.lua` was removed in favour of
 `lib.nvim.cross.fs.mutate`, and that behaviour (`mkdir_p`, `copy_file`,
