@@ -544,6 +544,33 @@ end
 
 -- ─── Duplicate ────────────────────────────────────────────────────────────────
 
+---@internal
+---Copy `src` to `dest`. An existing `dest` is replaced only once the copy is
+---complete: copying straight into it empties it first, and libuv removes it
+---when the copy fails half way (disk full, share gone) -- both files' worth of
+---"overwrite" for nothing.
+---@param src string
+---@param dest string
+---@param ropts table
+---@return boolean ok
+---@return string|nil err
+local function copy_over(src, dest, ropts)
+  -- a link is written through, as before: what it points to is what is replaced
+  local real = uv.fs_realpath(dest)
+  if not real or real == uv.fs_realpath(src) then
+    return fsops.copy_file(src, dest, ropts)
+  end
+  local tmp = ("%s.fileops-%d.tmp"):format(real, uv.os_getpid())
+  local ok, err = fsops.copy_file(src, tmp, ropts)
+  if ok then
+    ok, err = fsops.rename_file(tmp, real, ropts)
+  end
+  if not ok then
+    uv.fs_unlink(tmp)
+  end
+  return ok, err
+end
+
 ---Copy the current buffer's file to `new_path` and open the duplicate. No
 ---git command is run for tracked sources (there's no `git`-native "copy" —
 ---the new file just isn't tracked yet); `opts.git_aware` only adds a note
@@ -595,7 +622,7 @@ function M.duplicate(new_path, opts)
     end
   end
 
-  local ok, err = fsops.copy_file(src, abs, retry_opts(src, opts.retry))
+  local ok, err = copy_over(src, abs, retry_opts(src, opts.retry))
   if not ok then
     return false, "copy failed: " .. explain_fs_error(err)
   end
