@@ -176,7 +176,7 @@ local function list_files(dir, opts)
   end
 
   table.sort(acc, function(a, b)
-    if ci then
+    if ci and a:lower() ~= b:lower() then
       return a:lower() < b:lower()
     end
     return a < b
@@ -192,6 +192,13 @@ end
 ---@return integer|nil
 local function index_of(files, current, ci)
   local key = comparable(current)
+  -- The very name first: `README` and `readme` can lie side by side, and taking
+  -- one for the other stepped from the second back onto itself, forever.
+  for i = 1, #files do
+    if comparable(files[i]) == key then
+      return i
+    end
+  end
   key = ci and key:lower() or key
   for i = 1, #files do
     local v = comparable(files[i])
@@ -347,7 +354,7 @@ function M.navigate(dir, mode, opts, count)
     local entry = key
     files[#files + 1] = entry
     table.sort(files, function(a, b)
-      if ci then
+      if ci and a:lower() ~= b:lower() then
         return a:lower() < b:lower()
       end
       return a < b
