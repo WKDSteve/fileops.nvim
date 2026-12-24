@@ -8,6 +8,7 @@ local notify = require("fileops.util.notify")
 local file = require("fileops.ops.file")
 local cycle = require("fileops.ops.cycle")
 local config = require("fileops.config")
+local origin = require("fileops.util.origin")
 -- Shared with the delete/delete_force keymaps (bindings/keymaps.lua): the
 -- confirm-on-unsaved-changes step, then delete + cascade-delete-assets.
 local delete_confirm = require("fileops.bindings.delete_confirm")
@@ -475,16 +476,21 @@ end
 ---@field mutopts table      Git-awareness and retry budget (the five mutating subcommands).
 
 ---@internal
----Run `run(dest)` with the first argument, or ask for it when there is none.
+---Report `op(dest)` for the first argument, or ask for it when there is none.
 ---@param ctx Fileops.CmdCtx
 ---@param label string
----@param run fun(dest: string)
-local function with_dest_arg(ctx, label, run)
+---@param op fun(dest: string): any
+local function with_dest_arg(ctx, label, op)
   if ctx.fargs[1] then
-    run(ctx.fargs[1])
-  else
-    prompt_dest(label, run)
+    report(op(ctx.fargs[1]))
+    return
   end
+  local asked = origin.here()
+  prompt_dest(label, function(dest)
+    report(origin.call(asked, dest, function()
+      return op(dest)
+    end))
+  end)
 end
 
 ---@internal
@@ -498,7 +504,7 @@ local function dest_command(label, op, extra)
     local opts =
       vim.tbl_extend("force", { refresh_explorers = ctx.refresh }, extra and extra(ctx) or {})
     with_dest_arg(ctx, label, function(dest)
-      report(op(dest, opts))
+      return op(dest, opts)
     end)
   end
 end
@@ -523,14 +529,20 @@ local function transfer_command(label, op, session_compat, prompt_default)
       run_with_overwrite_confirm(op, dest, opts)
     else
       local default = prompt_default and prompt_default() or nil
+      local asked = origin.here()
       prompt_dest(label, function(d)
         -- The file's own name, sent back unchanged, is that name and nothing
         -- typed: a `$NAME` in it is no variable.
-        if d == default and d == cur_filename() then
-          d = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ":p")
+        if d == default and d == vim.fn.fnamemodify(asked.name, ":t") then
+          d = vim.fn.fnamemodify(asked.name, ":p")
           opts.literal = true
         end
-        run_with_overwrite_confirm(op, d, opts)
+        run_with_overwrite_confirm(function(to, o)
+          return origin.call(asked, to, function(shown)
+            -- without its window there is no place to open a duplicate in
+            return op(to, shown and o or vim.tbl_extend("force", o, { open = false }))
+          end)
+        end, d, opts)
       end, default)
     end
   end
