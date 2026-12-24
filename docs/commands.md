@@ -13,6 +13,8 @@ prompt (`<Esc>` or an empty answer) is a silent no-op.
 `~` and `$VAR` in what you type are expanded, once. A folder that is really
 called `$NAME` stays that folder when completion, the folder list or a prefilled
 prompt supplied it.
+In an absolute path (or one that starts with `~/`), everything up to the last part
+that exists is taken as it stands, and only the rest is expanded.
 `:File rename` (no `{dest}`) pre-fills the prompt with the current file's
 name so you edit it in place instead of retyping it.
 
