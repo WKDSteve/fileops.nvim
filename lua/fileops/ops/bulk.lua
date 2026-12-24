@@ -6,6 +6,7 @@ local M = {}
 
 local fsops = require("lib.nvim.cross.fs.mutate")
 local file = require("fileops.ops.file")
+local entries = require("fileops.util.entries")
 local rebuffer = require("fileops.util.rebuffer")
 local api, fn = vim.api, vim.fn
 local uv = vim.uv or vim.loop
@@ -38,10 +39,14 @@ local uv = vim.uv or vim.loop
 ---Only comparisons go through this. The paths the plugin renames to, reports
 ---and hands to `nvim_buf_set_name` keep their platform spelling, so nothing a
 ---user sees changes.
+---
+---These are names from the disk, not something the user typed: a `$NAME` in one
+---is part of it. Expanded, `$V.md` had the key of the file it was to be renamed
+---onto, which was then overwritten as if it were the same file.
 ---@param p string
 ---@return string
 local function comparable(p)
-  local abs = vim.fs.normalize(fn.fnamemodify(p, ":p"))
+  local abs = vim.fs.normalize(fn.fnamemodify(p, ":p"), { expand_env = false })
   local dir, tail = abs:match("^(.*)/([^/]*)$")
   if not dir or dir == "" then
     return abs
@@ -50,7 +55,7 @@ local function comparable(p)
   if type(real) ~= "string" or real == "" then
     return abs
   end
-  return vim.fs.normalize(real) .. "/" .. tail
+  return vim.fs.normalize(real, { expand_env = false }) .. "/" .. tail
 end
 
 ---@internal
@@ -79,16 +84,13 @@ function M.plan(dir, pattern, replacement, opts)
   -- callers differ); normalize once so joins below never double it up.
   local base = dir:match("[\\/]$") and dir or (dir .. "/")
 
-  -- `pcall(vim.fs.dir, dir)` never fails here -- `vim.fs.dir` builds a lazy
-  -- iterator and only the first `next()` call would touch the filesystem, by
-  -- which point it just yields nothing for a missing/unreadable directory.
-  -- Check with `isdirectory` first so this `"cannot read directory"` return
-  -- is reachable instead of dead code.
+  -- `entries` yields nothing for a missing/unreadable directory; without this
+  -- check that would look like a directory in which nothing matched.
   if fn.isdirectory(dir) ~= 1 then
     return {}, "cannot read directory: " .. dir
   end
 
-  for name, t in vim.fs.dir(dir) do
+  for name, t in entries(dir) do
     local hidden = name:sub(1, 1) == "."
     if opts.include_hidden or not hidden then
       local full = base .. name
@@ -150,7 +152,7 @@ end
 ---@param path string
 ---@return boolean
 local function probe_case_insensitive(path)
-  local p = vim.fs.normalize(path)
+  local p = vim.fs.normalize(path, { expand_env = false })
   local dir, tail = p:match("^(.*)/([^/]+)$")
   if dir and tail then
     local swapped = tail:gsub("%a", function(c)
