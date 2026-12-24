@@ -392,17 +392,22 @@ function M.setup(cfg)
     -- `is_tracked_async` (both real subprocess round-trips) invalidates this
     -- pass too, the same way it already invalidated a delayed `run()`.
     local my_gen = bump_gen(win)
+    local held_line = get_lnum(win)
 
     ---@internal
     ---Re-validate everything that can go stale while waiting on an async
     ---git call: mode, generation (a later CursorHold or a mode change since),
-    ---and buffer/window liveness.
+    ---buffer/window liveness, and that the cursor still rests where it was: a
+    ---preview for a line that was left would stand there until the next move.
     ---@return boolean
     local function still_valid()
       return mode_allowed(cfg.modes)
         and gen_by_win[win] == my_gen
         and api.nvim_buf_is_valid(buf)
         and api.nvim_win_is_valid(win)
+        and api.nvim_get_current_win() == win
+        and api.nvim_win_get_buf(win) == buf
+        and get_lnum(win) == held_line
     end
 
     local function run()
