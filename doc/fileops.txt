@@ -873,7 +873,6 @@ Checks:
   - `vim.uv` / `vim.loop` available
   - `ui.kit` (ui.nvim) detected (required — backs every prompt: the
     missing-destination prompt, the modified-buffer confirm, bulk rename)
-  - `vim.fs.dir` available
   - Plugin loaded (guard flag set)
   - `lib.nvim` detected (required — the `:File` command layer)
   - `lib.nvim.notify` in use (optional — cosmetic notification styling only)

@@ -284,6 +284,106 @@ local function spec(H)
     cycle.navigate(dir, "next", { root = "buffer_dir", open_target = "current" })
     eq(fn.expand("%:t"), "zzz.md", "next: goes on from the current file, not from its namesake")
   end
+
+  -- ── :File cd ─────────────────────────────────────────────────────────────
+  do
+    local ops = require("fileops.ops.file")
+    local dir = H.tmpdir():gsub("[/\\]$", "")
+    H.write_file(dir .. "/" .. lit .. "/f.md", "literal")
+    H.write_file(dir .. "/val/f.md", "other")
+    H.write_file(dir .. "/home/f.md", "elsewhere")
+    local function cwd(...)
+      return vim.fs.normalize(fn.getcwd(...), { expand_env = false })
+    end
+    local base = vim.fs.normalize(dir, { expand_env = false })
+    local target = base .. "/" .. lit
+
+    local events = {}
+    vim.api.nvim_create_autocmd("DirChanged", {
+      callback = function()
+        events[#events + 1] = vim.v.event.scope .. " " .. vim.v.event.cwd
+      end,
+    })
+    local scope_of = { cd = "global", tcd = "tabpage", lcd = "window" }
+    for _, cmd in ipairs({ "cd", "tcd", "lcd" }) do
+      assert((vim.uv or vim.loop).chdir(dir .. "/home"))
+      vim.cmd("cd .")
+      vim.cmd(cmd == "tcd" and "tabnew" or "new")
+      open(dir .. "/" .. lit .. "/f.md")
+      events = {}
+      local done, msg = ops.cd_here({ scope = cmd, refresh = false })
+      ok(done, cmd .. ": " .. tostring(msg))
+      eq(cwd(), target, cmd .. ": into the folder itself, not the one the variable spells")
+      eq(#events, 1, cmd .. ": DirChanged fires once")
+      eq(
+        vim.fs.normalize(events[1] or "", { expand_env = false }),
+        scope_of[cmd] .. " " .. target,
+        cmd .. ": …with the scope and the folder"
+      )
+      eq(vim.env[VAR], "val", cmd .. ": the variable has its value afterwards")
+      if cmd ~= "cd" then
+        vim.cmd(cmd == "tcd" and "tabprevious" or "wincmd p")
+        eq(cwd(), base .. "/home", cmd .. ": the others keep their directory")
+        vim.cmd(cmd == "tcd" and "tabnext" or "wincmd p")
+        eq(cwd(), target, cmd .. ": and it is still there on the way back")
+      end
+      vim.cmd(cmd == "tcd" and "tabclose" or "close")
+    end
+
+    -- a variable that is not set stays unset, one set by a DirChanged handler keeps that value
+    vim.env[VAR] = nil
+    open(dir .. "/" .. lit .. "/f.md")
+    ok((ops.cd_here({ refresh = false })), "cd: with the variable not set")
+    eq(vim.env[VAR], nil, "cd: …it still is not")
+    vim.env[VAR] = "val"
+    vim.cmd("cd " .. fn.fnameescape(dir .. "/home"))
+    vim.api.nvim_create_autocmd("DirChanged", {
+      once = true,
+      callback = function()
+        vim.env[VAR] = "direnv"
+      end,
+    })
+    ok((ops.cd_here({ refresh = false })), "cd: with a handler that sets the variable")
+    eq(vim.env[VAR], "direnv", "cd: …whose value stays")
+    vim.env[VAR] = "val"
+
+    -- the other spelling
+    H.write_file(dir .. "/${" .. VAR .. "}/f.md", "literal")
+    open(dir .. "/${" .. VAR .. "}/f.md")
+    ok((ops.cd_here({ refresh = false })), "cd: into a folder called ${NAME}")
+    eq(cwd(), base .. "/${" .. VAR .. "}", "cd: …that one")
+
+    -- the ways in: the command and the key
+    require("fileops.config").setup({})
+    for _, way in ipairs({ "command", "key" }) do
+      vim.cmd("cd " .. fn.fnameescape(dir .. "/home"))
+      open(dir .. "/" .. lit .. "/f.md")
+      H.notifications(function()
+        if way == "command" then
+          return vim.cmd("File cd global")
+        end
+        for _, action in ipairs(require("fileops.bindings.keymaps").setup({ keymaps = {} })) do
+          if action.name == "cd" then
+            action.rhs()
+          end
+        end
+      end)
+      eq(cwd(), target, "cd: by " .. way)
+    end
+
+    -- ended up somewhere else: said so, not reported as done
+    vim.cmd("cd " .. fn.fnameescape(dir .. "/home"))
+    local detour = vim.api.nvim_create_autocmd("DirChanged", {
+      once = true,
+      callback = function()
+        vim.cmd("noautocmd lcd " .. fn.fnameescape(dir .. "/home"))
+      end,
+    })
+    local done, msg = ops.cd_here({ refresh = false })
+    pcall(vim.api.nvim_del_autocmd, detour)
+    eq(done, false, "cd: another directory in the end is a failure")
+    ok(tostring(msg):find("the directory is now", 1, true) ~= nil, "cd: …that names it")
+  end
 end
 
 return function(H)
