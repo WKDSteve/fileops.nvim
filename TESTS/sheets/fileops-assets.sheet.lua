@@ -74,12 +74,14 @@ return {
       expect = [[_G.noted("still referenced elsewhere, left alone: shared.png")]],
       note = "reports",
     },
+    { lua = "vim.wait(600)", note = "the question takes no key in its first half second" },
     { keys = "k", note = "Keep assets" },
     { expect = [[not _G.exists("post.md") and _G.exists("assets/pic.png")]], note = "Keep" },
 
     { lua = [[_G.reset()]] },
     { keys = ":File delete<CR>" },
     { wait = "_G.dialog()", timeout = 4000 },
+    { lua = "vim.wait(600)", note = "the question takes no key in its first half second" },
     { keys = "d", note = "Delete assets" },
     { expect = [[not _G.exists("post.md") and not _G.exists("assets/pic.png")]], note = "Delete" },
     { expect = [[vim.tbl_contains(_G.trashed, "pic.png")]], note = "same delete.mode: the trash" },
@@ -108,6 +110,7 @@ return {
       timeout = 4000,
       note = "then this",
     },
+    { lua = "vim.wait(600)", note = "the question takes no key in its first half second" },
     { keys = "d" },
     { expect = [[not _G.exists("post.md") and not _G.exists("assets/pic.png")]] },
 
@@ -115,6 +118,7 @@ return {
     { lua = [[_G.reset(); _G.veto = true]] },
     { keys = ":File delete<CR>" },
     { wait = "_G.dialog()", timeout = 4000 },
+    { lua = "vim.wait(600)", note = "the question takes no key in its first half second" },
     { keys = "d" },
     {
       expect = [[_G.exists("post.md") and _G.exists("assets/pic.png")]],
