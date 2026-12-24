@@ -397,6 +397,22 @@ end
 -- ─── Rename / Move ────────────────────────────────────────────────────────────
 
 ---@internal
+---Why nothing may be moved or copied to `abs`, nil when it may. Looked up
+---without following a link: a dangling one is something that is there, too.
+---@param abs string
+---@param bang boolean|nil
+---@return string|nil
+local function refusal(abs, bang)
+  if fn.isdirectory(abs) == 1 then
+    return "destination is a directory: " .. abs
+  end
+  if uv.fs_lstat(abs) and not bang then
+    return "destination already exists (use ! to overwrite): " .. abs
+  end
+  return nil
+end
+
+---@internal
 ---Shared implementation for `M.rename` and `M.move`: rename the file of the
 ---current buffer on disk via `fsops.rename_file` (works across directories
 ---too, so this also covers "move") and re-point the buffer at the new path.
@@ -432,8 +448,9 @@ local function move_or_rename(new_path, opts)
     return false, "invalid destination: " .. tostring(new_path)
   end
 
-  if fn.filereadable(abs) == 1 and not opts.bang then
-    return false, "destination already exists (use ! to overwrite): " .. abs
+  local why_not = refusal(abs, opts.bang)
+  if why_not then
+    return false, why_not
   end
 
   local pok, perr = M.ensure_parent(abs)
@@ -603,8 +620,9 @@ function M.duplicate(new_path, opts)
     return false, "invalid destination: " .. tostring(new_path)
   end
 
-  if fn.filereadable(abs) == 1 and not opts.bang then
-    return false, "destination already exists (use ! to overwrite): " .. abs
+  local why_not = refusal(abs, opts.bang)
+  if why_not then
+    return false, why_not
   end
 
   local pok, perr = M.ensure_parent(abs)
