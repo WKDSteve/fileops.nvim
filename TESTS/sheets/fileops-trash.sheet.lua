@@ -22,7 +22,9 @@ return {
   title = "fileops.nvim: :File delete hands the file to the OS trash program",
   engine = "rpc",
   sizes = { { rows = 24, cols = 80 } },
-  fakes = { "powershell", "gio" },
+  -- PowerShell answers with one result per item, and lib.nvim looks whether the file left its folder: the sheet moves it
+  -- away while the stand-in still runs, as the bin would.
+  fakes = { "gio", powershell = { stdout = [==[[{"Ok":true}]]==], sleep_ms = 3000 } },
   steps = {
     {
       lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_helpers.lua")
@@ -38,6 +40,16 @@ return {
     { keys = ":edit other.txt<CR>" },
     { keys = ":edit gone.txt<CR>" },
     { keys = ":File delete<CR>", note = "a clean buffer: no question" },
+    {
+      wait = [[vim.fn.has("win32") == 0 or #require("testing.fake_programs").read(vim.env.TESTING_FAKES, "powershell") == 1]],
+      timeout = 10000,
+    },
+    {
+      lua = [[if vim.fn.has("win32") == 1 then
+        assert(vim.uv.fs_rename(_G.root .. "/gone.txt", _G.root .. "/in-the-bin.txt"))
+      end]],
+      note = "Windows: the file goes to the bin of this sheet",
+    },
     {
       wait = [[_G.noted("trashed gone.txt")]],
       timeout = 10000,
