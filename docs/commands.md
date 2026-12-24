@@ -8,8 +8,8 @@
 `%` is an optional explicit "current file" scope — always implied when omitted.
 
 Every `{path}`/`{dest}` argument below is itself optional: omit it and the
-command opens a `vim.ui.input` prompt instead of erroring. Cancelling the
-prompt (`<Esc>` or an empty answer) is a silent no-op, same as `vim.ui.input`.
+command opens a `ui.kit.input` prompt instead of erroring. Cancelling the
+prompt (`<Esc>` or an empty answer) is a silent no-op.
 `:File rename` (no `{dest}`) pre-fills the prompt with the current file's
 name so you edit it in place instead of retyping it.
 
@@ -298,8 +298,8 @@ exist already, the preview marks them `(exists)` and the dialog offers
 "Rename N, skip K existing" (the first choice, where the dialog starts: the
 existing files stay, the others are renamed), "Rename M, overwrite K existing"
 or Cancel, so nothing
-has to be retyped with `!`. `!` overwrites existing destinations without
-asking about them. Any open
+has to be retyped with `!`. `!` still asks: it only drops the skip choice, and
+the dialog then starts on Cancel. Any open
 buffer pointing at a renamed file is re-pointed at the new path (no
 reload — same as `:File move`), and each successful rename fires the usual
 `notify_change`/`User FileopsChanged` (see [Autocommands](autocommands.md)).
@@ -307,7 +307,7 @@ reload — same as `:File move`), and each successful rename fires the usual
 ```
 :File bulk rename ^draft_ final_     → draft_1.md → final_1.md, draft_2.md → final_2.md, …
 :File bulk rename %.txt$ .md         → note.txt → note.md
-:File! bulk rename ^old_ new_        → overwrites existing new_* files
+:File! bulk rename ^old_ new_        → existing new_* files: overwrite or cancel, no skip
 ```
 
 The `bulk_rename` keymap (`keymaps.lhs.bulk_rename`, unset by default) prompts
