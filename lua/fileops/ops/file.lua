@@ -888,22 +888,63 @@ local function delete_path_from_disk(path, opts, cb)
   ---@param d_ok boolean
   ---@param d_err any
   ---@return boolean ok, string msg
-  local function result(d_ok, d_err)
+  local function result(d_ok, d_err, res)
     if not d_ok then
-      return false, (trash and "trash failed: " or "delete failed: ") .. explain_fs_error(d_err)
+      local msg = (trash and "trash failed: " or "delete failed: ") .. explain_fs_error(d_err)
+      -- On Windows the file can end up under another name (its old place was taken meanwhile):
+      -- whoever looks for it needs that name.
+      local at = res and res.path
+      if at and vim.fs.normalize(at) ~= vim.fs.normalize(path) and not msg:find(at, 1, true) then
+        msg = msg .. "; it is now " .. at
+      end
+      return false, msg
     end
     local suffix = tracked and (used_git and " (git rm)" or " (git-tracked)") or ""
     return true, (trash and "trashed " or "deleted ") .. fn.fnamemodify(path, ":t") .. suffix
   end
 
   if trash and cb then
-    local function start_trash()
-      require("lib.nvim.fs.trash").trash(
-        path,
-        vim.schedule_wrap(function(t_ok, t_err)
-          cb(result(t_ok, t_err))
+    ---There is no trash for it, it is still in place: ask whether it may go for good.
+    ---@param res table  Of lib.nvim's trash.
+    ---@param id table|nil  What lies there now: only that is deleted after the yes.
+    local function ask_for_good(res, id)
+      local answered = false
+      local asked, ask_err = pcall(opts.on_no_trash, path, res, function(yes)
+        if answered then
+          return
+        end
+        answered = true
+        if not yes then
+          return cb(false, nil)
+        end
+        require("lib.nvim.fs.trash").for_good(path, res.no_trash, id, function(gone)
+          trash = false -- for the words of the message
+          cb(result(gone.ok, gone.err, gone))
         end)
-      )
+      end)
+      if not asked and not answered then
+        answered = true
+        cb(false, "trash failed: " .. tostring(ask_err))
+      end
+    end
+    local function start_trash()
+      local lib_trash = require("lib.nvim.fs.trash")
+      lib_trash.trash(path, function(t_ok, t_err, res)
+        -- a lib.nvim that is older says neither why nor how to go on: then it is a plain failure
+        local ask = not t_ok
+          and opts.on_no_trash
+          and type(res) == "table"
+          and res.no_trash
+          and lib_trash.for_good
+          and lib_trash.identity
+        local id = ask and lib_trash.identity(path)
+        vim.schedule(function()
+          if ask then
+            return ask_for_good(res, id)
+          end
+          cb(result(t_ok, t_err, res))
+        end)
+      end)
     end
     if not opts.git_aware then
       start_trash()
@@ -923,9 +964,10 @@ local function delete_path_from_disk(path, opts, cb)
 
   tracked = opts.git_aware and git.is_tracked(path, opts.git_cmd) or false
   local ropts = retry_opts(path, opts.retry)
+  local res
 
   if trash then
-    ok, err = require("lib.nvim.fs.trash").trash_blocking(path)
+    ok, err, res = require("lib.nvim.fs.trash").trash_blocking(path)
   elseif tracked and not opts.git_warn_only then
     ok, err = git.rm(path, opts.git_cmd)
     used_git = ok
@@ -936,7 +978,7 @@ local function delete_path_from_disk(path, opts, cb)
   else
     ok, err = fsops.delete_file(path, ropts)
   end
-  local r_ok, r_msg = result(ok, err)
+  local r_ok, r_msg = result(ok, err, res)
   if cb then
     cb(r_ok, r_msg)
   end
@@ -1064,7 +1106,11 @@ end
 ---through `cb`. `:File delete` and the delete keymaps take this path.
 ---`opts.bufnr` names the buffer when a question was asked in between: the
 ---current one may be another by the time it is answered.
----@param opts? { bufnr?: integer, force?: boolean, mode?: "trash"|"permanent", on_before_delete?: (fun(path: string): boolean|nil), refresh_explorers?: boolean, git_aware?: boolean, git_warn_only?: boolean, git_cmd?: string, retry?: FileOps.RetryConfig }
+---`opts.on_no_trash(path, result, answer)` is called when there is no trash for the file (Windows:
+---a network drive, a bin that is switched off or too small) and it is still in place;
+---`answer(true)` deletes it for good, `answer(false)` leaves it, and `cb` gets no message then.
+---Without it that is a failure like any other, with the reason.
+---@param opts? { bufnr?: integer, force?: boolean, on_no_trash?: fun(path: string, result: table, answer: fun(yes: boolean)), mode?: "trash"|"permanent", on_before_delete?: (fun(path: string): boolean|nil), refresh_explorers?: boolean, git_aware?: boolean, git_warn_only?: boolean, git_cmd?: string, retry?: FileOps.RetryConfig }
 ---@param cb fun(ok: boolean, msg: string|nil, kept: string|nil)  kept: why the buffer is still open after a successful delete
 function M.delete_current_async(opts, cb)
   opts = opts or {}

@@ -73,6 +73,39 @@ local function spec(H)
     ok(vim.api.nvim_buf_is_valid(vim.api.nvim_get_current_buf()), "a failed trash keeps the buffer")
   end
 
+  -- The file lies under another name after the failure (Windows: its old place was taken
+  -- meanwhile): the message says which. At its old place there is nothing to add.
+  do
+    local dir = H.tmpdir()
+    local victim = dir .. "moved.txt"
+    H.write_file(victim, "stay")
+    H.edit(victim)
+    for _, case in ipairs({ { dir .. ".kept-1", true }, { victim, false } }) do
+      local said = { ok = false, err = "in use", path = case[1] }
+      local restore = H.stub("lib.nvim.fs.trash", {
+        trash_blocking = function()
+          return false, said.err, said
+        end,
+        trash = function(_, cb)
+          cb(false, said.err, said)
+        end,
+      })
+      local _, blocking = file.delete_current({ mode = "trash" })
+      local async
+      file.delete_current_async({ mode = "trash" }, function(_, msg)
+        async = msg
+      end)
+      vim.wait(1000, function()
+        return async ~= nil
+      end)
+      restore()
+      for how, msg in pairs({ blocking = blocking, async = async }) do
+        local named = msg:find("it is now " .. case[1], 1, true) ~= nil
+        eq(named, case[2], how .. ": where the file is: " .. msg)
+      end
+    end
+  end
+
   -- ── delete_current_async: the trash program does not block the editor ──
   -- Regression: `:File delete` called `trash_blocking`, so the editor stood still for the whole
   -- PowerShell start plus `Add-Type` (about half a second, measured) on every delete.

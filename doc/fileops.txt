@@ -490,7 +490,12 @@ default (`session_compat.enable`, see |fileops-config|).
   refusing — decline or leave it unanswered and nothing is deleted; `!`
   skips the prompt and deletes + force-closes directly. If
   `delete.on_before_delete` is set, it runs first and can abort the
-  deletion by returning `false`. >
+  deletion by returning `false`.
+  When there is no trash for the file (Windows: a network drive, a recycle
+  bin that is switched off or too small), it stays, and `:File delete` asks
+  whether to delete it for good: `delete` has to be typed. `!`, a session
+  without a UI and |fileops.delete_current()| do not ask: the message says why
+  the file is still there. >
     :File delete
     :File delete %     → identical
     :File! delete      → delete + force-close a modified buffer, no prompt

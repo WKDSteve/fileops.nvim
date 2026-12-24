@@ -64,6 +64,11 @@ file is in the trash).
 `delete.on_before_delete` runs first and can abort the deletion by returning
 `false`.
 
+When there is no trash for the file (Windows: a network drive, a bin that is
+switched off or too small), it stays and `:File delete` asks whether to delete
+it for good; `delete` has to be typed. With `!`, without a UI and in the Lua API
+there is no question but an error with the reason.
+
 - **Module:** `ops/file.lua` (`M.delete_current`, `M.delete_current_async`, `switch_windows_off`)
 - **Usercmds:** `:File[!] delete [%]` — see
   [docs/commands.md](../commands.md#file-delete)

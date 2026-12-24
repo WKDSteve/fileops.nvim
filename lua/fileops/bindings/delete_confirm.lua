@@ -23,6 +23,27 @@ local filetree_assets = require("fileops.integrations.filetree_assets")
 
 local M = {}
 
+---@internal
+---The function that asks whether a file without a trash is to be deleted for good, or nil when nobody
+---can be asked: no UI, or a lib.nvim without the dialog. The answer of the trash program comes at a
+---moment nobody picked, so the word has to be typed (`dialog.typed`).
+---@return (fun(path: string, result: table, answer: fun(yes: boolean)))|nil
+local function no_trash_question()
+  if #vim.api.nvim_list_uis() == 0 then
+    return nil
+  end
+  local found, dialog = pcall(require, "lib.nvim.ui.dialog")
+  if not found or type(dialog.typed) ~= "function" then
+    return nil
+  end
+  return function(path, result, answer)
+    local name = vim.fn.fnamemodify(path, ":t"):gsub("%c", "?")
+    local why = result.no_trash == "put back" and "There is no trash for %s. It is still in place."
+      or "It is not certain that there is a trash for %s. It is still in place."
+    dialog.typed(why:format(name) .. "\nDelete it for good?", "delete", answer)
+  end
+end
+
 ---Delete the current buffer's file, via `file.delete_current(dopts)`.
 ---When the buffer has unsaved changes and `dopts.force` isn't already
 ---true, asks first instead of letting `delete_current` just refuse --
@@ -35,6 +56,9 @@ function M.run(dopts)
   -- of them deleted whatever file had been switched to meanwhile.
   local buf = vim.api.nvim_get_current_buf()
   local current = file.current_path()
+  -- `!` is the form without questions. Not `final_opts.force` below: that is also set by a yes to
+  -- "unsaved changes", which says nothing about the trash.
+  local on_no_trash = not dopts.force and no_trash_question() or nil
   ---@internal
   ---The delete + cascade-delete-assets sequence, given the final opts
   ---(force resolved, by `!`/`opts.force` or by the confirm below).
@@ -47,7 +71,8 @@ function M.run(dopts)
       -- Async: a trash delete (the default) waits for the OS trash program,
       -- PowerShell plus `Add-Type` on Windows, which used to freeze the
       -- editor for half a second and more on every delete.
-      local async_opts = vim.tbl_extend("force", final_opts, { bufnr = buf })
+      local async_opts =
+        vim.tbl_extend("force", final_opts, { bufnr = buf, on_no_trash = on_no_trash })
       file.delete_current_async(async_opts, function(d_ok, msg, kept)
         local ok = notify.report(d_ok, msg)
         -- Only cascade once the primary file is actually gone: delete_current

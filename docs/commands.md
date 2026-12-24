@@ -157,6 +157,14 @@ file + force-closes the buffer directly. If `delete.on_before_delete` is
 configured, it runs first and can abort the deletion by returning `false`
 (e.g. to warn about git-tracked files).
 
+Windows deletes a file for good when there is no recycle bin for it (a network
+drive, a bin that is switched off or too small). lib.nvim keeps the file then,
+and `:File delete` asks whether to delete it for good: "Cancel" is focused, and
+a yes has to be typed (`delete`). `:File! delete` does not ask, and neither does
+a session without a UI or `require("fileops").delete_current()`: the file stays,
+and the message says why. The question needs a lib.nvim that has
+`ui.dialog.typed`; with an older one the file stays, too.
+
 ```
 :File delete
 :File delete %    (same)
