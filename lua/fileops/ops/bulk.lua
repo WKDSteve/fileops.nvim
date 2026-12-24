@@ -52,6 +52,14 @@ local function comparable(p)
   return vim.fs.normalize(real) .. "/" .. tail
 end
 
+---@internal
+---What is at `path`; a link that points nowhere counts as well.
+---@param path string
+---@return uv.fs_stat.result|nil
+local function stat_at(path)
+  return uv.fs_stat(path) or uv.fs_lstat(path)
+end
+
 ---Build a rename plan for the regular files directly inside `dir` (no
 ---recursion) whose name changes under `name:gsub(pattern, replacement)`.
 ---Files the pattern doesn't match, or that gsub leaves unchanged, are
@@ -220,7 +228,7 @@ function M.analyze(plan)
     end
     table.insert(by_target[kn], i)
 
-    local st = uv.fs_stat(item.new)
+    local st = stat_at(item.new)
     if not st or sources[kn] then
       status[i] = "free"
     elseif st.type == "directory" then
@@ -487,7 +495,7 @@ function M.execute(plan, opts)
       if pending[kt] then
         return false, "the destination is a file of this batch that was not renamed: " .. to
       end
-      local st = uv.fs_stat(to)
+      local st = stat_at(to)
       if st then
         if st.type == "directory" then
           return false, "the destination is a directory: " .. to
