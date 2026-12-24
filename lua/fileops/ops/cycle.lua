@@ -10,6 +10,7 @@
 local M = {}
 
 local notify = require("fileops.util.notify")
+local entries = require("fileops.util.entries")
 local excmd = require("fileops.util.excmd")
 local open_background = require("lib.nvim.buffer.open_background")
 local api, fn = vim.api, vim.fn
@@ -47,7 +48,7 @@ end
 ---@param p string
 ---@return string
 local function comparable(p)
-  return vim.fs.normalize(p)
+  return vim.fs.normalize(p, { expand_env = false })
 end
 
 -- ─── Directory listing ───────────────────────────────────────────────────────
@@ -85,10 +86,10 @@ local function matches_pattern(name, pattern)
 end
 
 ---@internal
----Classify a `vim.fs.dir` entry, falling back to `fs_stat` when the
+---Classify a directory entry, falling back to `fs_stat` when the
 ---iterator itself couldn't determine the type (e.g. some network mounts).
 ---@param full string  Absolute-ish path to the entry.
----@param t string|nil  Type reported by `vim.fs.dir` ("file"|"directory"|nil).
+---@param t string|nil  Type reported by `util/entries.lua` ("file"|"directory"|nil).
 ---@return boolean is_file
 ---@return boolean is_dir
 local function classify_entry(full, t)
@@ -113,11 +114,7 @@ end
 ---@param opts FileOps.CycleConfig
 ---@param acc string[]
 local function collect_recursive(dir, opts, acc)
-  local ok, iter = pcall(vim.fs.dir, dir)
-  if not ok then
-    return
-  end
-  for name, t in iter do
+  for name, t in entries(dir) do
     local hidden = name:sub(1, 1) == "."
     if opts.include_hidden or not hidden then
       local full = dir .. "/" .. name
@@ -148,13 +145,9 @@ local function list_files(dir, opts)
   local acc = {}
   local ci = opts.case_insensitive
 
-  -- `pcall(vim.fs.dir, dir)` never fails here -- `vim.fs.dir` builds a lazy
-  -- iterator and only the first `next()` call would touch the filesystem,
-  -- by which point it just yields nothing for a missing/unreadable
-  -- directory. Check with `isdirectory` first, for both branches below, so
-  -- "no files" and "no such directory" don't collapse onto the same empty
-  -- result -- `collect_recursive` relies on the very same lazy-iterator
-  -- behavior for the root `dir` it's first called with.
+  -- `entries` just yields nothing for a missing/unreadable directory. Check
+  -- with `isdirectory` first, for both branches below, so "no files" and "no
+  -- such directory" don't collapse onto the same empty result.
   if fn.isdirectory(dir) ~= 1 then
     return acc, "cannot read directory: " .. dir
   end
@@ -162,7 +155,7 @@ local function list_files(dir, opts)
   if opts.root == "buffer_dir_recursive" or opts.root == "cwd_recursive" then
     collect_recursive(dir, opts, acc)
   else
-    for name, t in vim.fs.dir(dir) do
+    for name, t in entries(dir) do
       local is_file = classify_entry(dir .. "/" .. name, t)
       local hidden = name:sub(1, 1) == "."
       if

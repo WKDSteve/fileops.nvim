@@ -263,6 +263,27 @@ local function spec(H)
       eq(read(dir .. at[1]), "literal", "move: …and its file untouched")
     end
   end
+
+  -- ── next / prev ──────────────────────────────────────────────────────────
+  do
+    local cycle = require("fileops.ops.cycle")
+    local dir = H.tmpdir()
+    H.write_file(dir .. lit .. "/1.md", "literal")
+    H.write_file(dir .. lit .. "/3.md", "literal")
+    H.write_file(dir .. "val/2.md", "other")
+    for _, root in ipairs({ "buffer_dir", "buffer_dir_recursive" }) do
+      open(dir .. lit .. "/1.md")
+      cycle.navigate(dir .. lit, "next", { root = root, open_target = "current" })
+      eq(fn.expand("%:t"), "3.md", "next: the files of the folder itself, " .. root)
+    end
+
+    H.write_file(dir .. lit .. ".md", "literal")
+    H.write_file(dir .. "val.md", "other")
+    H.write_file(dir .. "zzz.md", "last")
+    open(dir .. "val.md")
+    cycle.navigate(dir, "next", { root = "buffer_dir", open_target = "current" })
+    eq(fn.expand("%:t"), "zzz.md", "next: goes on from the current file, not from its namesake")
+  end
 end
 
 return function(H)
