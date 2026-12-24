@@ -33,10 +33,10 @@ function M.check()
   start("fileops")
 
   -- Neovim version
-  if vim.fn.has("nvim-0.9") == 1 then
-    ok("Neovim >= 0.9")
+  if vim.fn.has("nvim-0.11") == 1 then
+    ok("Neovim >= 0.11")
   else
-    warn("Neovim 0.9+ recommended (vim.uv may not be available)", { "Upgrade Neovim to 0.9+" })
+    warn("Neovim 0.11+ recommended (lib.nvim requires it)", { "Upgrade Neovim to 0.11+" })
   end
 
   -- libuv (vim.uv or vim.loop)

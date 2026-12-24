@@ -34,7 +34,7 @@ injection risk, fully cross-platform (Windows and Unix).
 ==============================================================================
 2. REQUIREMENTS                                         *fileops-requirements*
 
-  - Neovim 0.9 or later
+  - Neovim 0.11 or later
   - lib.nvim (https://github.com/WKDSteve/lib.nvim) — REQUIRED. Supplies
     the :File command layer (lib.nvim.bindings.usercmd.composer), the injection-safe
     file primitives behind create/rename/duplicate/delete
@@ -869,7 +869,7 @@ cd_here({opts})                                      *fileops.cd_here()*
 <
 
 Checks:
-  - Neovim >= 0.9
+  - Neovim >= 0.11
   - `vim.uv` / `vim.loop` available
   - `ui.kit` (ui.nvim) detected (required — backs every prompt: the
     missing-destination prompt, the modified-buffer confirm, bulk rename)
