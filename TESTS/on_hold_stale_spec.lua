@@ -71,6 +71,15 @@ local function spec(H)
     fire("CursorMoved")
     answer_all()
     eq(marks(a), 0, "an answer for a line that was left shows nothing")
+
+    fire("CursorHold")
+    answer_all()
+    vim.cmd("split")
+    local b = H.edit(dir .. "b.txt")
+    fire("CursorHold")
+    answer_all()
+    eq(marks(b), 1, "a preview in the other window")
+    eq(marks(a), 0, "... takes the one in the window that was left with it")
   end)
   vim.system = real_system
   for _, restore in ipairs(restores) do
