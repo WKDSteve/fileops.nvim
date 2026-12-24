@@ -74,7 +74,7 @@ local function spec(H)
     eq(report[1].kind, "start", "the report opens a section")
     eq(report[1].msg, "fileops", "…named after the plugin")
 
-    ok(find("ok", "Neovim >= 0.9"), "the Neovim version is reported")
+    ok(find("ok", "Neovim >= 0.11"), "the Neovim version is reported")
     ok(find("ok", "libuv available"), "libuv is reported")
     ok(find("ok", "lib.nvim detected"), "lib.nvim is reported as present (it is a hard dependency)")
     ok(find("ok", "lib.nvim.notify in use"), "the notifier in use is reported")

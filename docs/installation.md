@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Neovim **0.9+**
+- Neovim **0.11+**
 - [lib.nvim](https://github.com/WKDSteve/lib.nvim) — **required**. Supplies
   the `:File` command layer (`lib.nvim.bindings.usercmd.composer`), notifications, the
   injection-safe file primitives behind create/rename/duplicate/delete
