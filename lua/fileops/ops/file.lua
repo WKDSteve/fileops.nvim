@@ -257,6 +257,11 @@ function M.edit_new(path, opts)
   if not abs then
     return false, "invalid path: " .. tostring(path)
   end
+  -- Refused before the buffer takes the name: afterwards it would stand there
+  -- under the name of a file it has nothing to do with.
+  if opts.write and not opts.bang and uv.fs_lstat(abs) then
+    return false, "write failed: destination already exists (use ! to overwrite): " .. abs
+  end
   local pok, perr = M.ensure_parent(abs)
   if not pok then
     return false, perr
