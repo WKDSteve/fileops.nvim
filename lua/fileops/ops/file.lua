@@ -509,16 +509,28 @@ local function taken(abs)
 end
 
 ---@internal
+---Whether `abs` is the name `old` has already, in other upper and lower case, on
+---a file system that ignores case: `Foo.txt` to `foo.txt` replaces nothing. A
+---lib.nvim that is older cannot tell, then it counts as an existing file.
+---@param old string
+---@param abs string
+---@return boolean
+local function is_respelling(old, abs)
+  return fsops.is_respelling ~= nil and fsops.is_respelling(old, abs)
+end
+
+---@internal
 ---Why nothing may be moved or copied to `abs`, nil when it may. Looked up
 ---without following a link: a dangling one is something that is there, too.
 ---@param abs string
 ---@param bang boolean|nil
+---@param respelled boolean|nil  `abs` is there, but it is the file itself (see `is_respelling`).
 ---@return string|nil
-local function refusal(abs, bang)
+local function refusal(abs, bang, respelled)
   if fn.isdirectory(abs) == 1 then
     return "destination is a directory: " .. abs
   end
-  if uv.fs_lstat(abs) and not bang then
+  if uv.fs_lstat(abs) and not (bang or respelled) then
     return taken(abs)
   end
   return nil
@@ -604,7 +616,8 @@ local function move_or_rename(new_path, opts)
     return false, "invalid destination: " .. tostring(new_path)
   end
 
-  local why_not = refusal(abs, opts.bang)
+  local respelled = is_respelling(old, abs)
+  local why_not = refusal(abs, opts.bang, respelled)
   if why_not then
     return false, why_not
   end
@@ -636,7 +649,8 @@ local function move_or_rename(new_path, opts)
   local used_git = false
 
   if tracked and not opts.git_warn_only then
-    local mv = opts.bang and git.mv or git_mv_new
+    -- no empty file can hold a name the file has itself
+    local mv = (opts.bang or respelled) and git.mv or git_mv_new
     local gok, gerr = mv(old, abs, opts.git_cmd)
     if not gok then
       if tostring(gerr):match("^EEXIST") then

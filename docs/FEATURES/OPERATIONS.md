@@ -50,6 +50,10 @@ operation runs; the same goes for rename, move and the bulk rename. It takes a
 lib.nvim whose `mutate.has_excl` is set: with an older one the destination is
 only looked at beforehand.
 
+A rename that only changes the case (`Foo.txt` to `foo.txt`) needs no `!` on
+Windows and macOS: the destination that is there is the file itself. An older
+lib.nvim (without `mutate.is_respelling`) still asks for it.
+
 - **Module:** `ops/file.lua` (`M.duplicate`, `M.copy`)
 - **Usercmds:** `:File[!] duplicate [%] [dest]`, `:File[!] copy [%] [dest]`
   — see [docs/commands.md](../commands.md#file-duplicate--dest)
