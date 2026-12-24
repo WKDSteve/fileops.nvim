@@ -9,13 +9,14 @@
 ---with a single consumer, adding one is not (yet) shared infrastructure
 ---(`TOOL-PLACEMENT.md` Fall 4).
 ---
----`is_tracked` has an `_async` twin with the same argv/cwd contract, built on
----`vim.system`'s callback form instead of `:wait()`, for callers that must not
----block the UI thread (`ops/file.lua` delete, `features/on_hold.lua`).
----`mv`/`rm` have no async twin: no caller needs one.
----`is_tracked_async` stays its own vim.system call rather than
----lib.nvim.git.is_tracked wrapped in vim.schedule() (which would not actually
----be async) -- lib.nvim.git has no async is_tracked to delegate to.
+---`is_tracked` has an `_async` twin with the same argv, run by
+---`lib.nvim.git.run_async`, for callers that must not block the UI thread
+---(`ops/file.lua` delete, `features/on_hold.lua`). `mv`/`rm` have no async
+---twin: no caller needs one.
+---
+---A question goes through `lib.nvim.git` because that keeps the repository's
+---own configuration from starting a program (`core.fsmonitor`). `mv`/`rm` are
+---what the user asked for and run as the repository is configured.
 local M = {}
 
 local fn = vim.fn
@@ -95,12 +96,8 @@ function M.rm(path, git_cmd)
 end
 
 -- ─── Async variants ─────────────────────────────────────────────────────────
--- Same argv/cwd contract as the blocking `is_tracked` above, but built on
--- `vim.system`'s callback form instead of `:wait()`, so the caller never
--- blocks the UI thread on a slow filesystem (network shares, WSL interop) or
--- a large repo. `vim.system`'s callback runs off the main loop, so every `cb`
--- here is invoked via `vim.schedule` — required before touching any
--- `vim.api`/`vim.fn` call, and the only safe way for a caller to do the same.
+-- The caller never blocks the UI thread on a slow filesystem (network shares,
+-- WSL interop) or a large repo. `run_async` calls back on the main loop.
 
 ---Async form of `M.is_tracked`.
 ---@param path string  Absolute path.
@@ -108,25 +105,16 @@ end
 ---@param git_cmd? string  Defaults to "git".
 ---@return nil
 function M.is_tracked_async(path, cb, git_cmd)
-  git_cmd = git_cmd or "git"
   local dir = fn.fnamemodify(path, ":p:h")
   local name = fn.fnamemodify(path, ":t")
-  local ok = pcall(function()
-    vim.system(
-      { git_cmd, "--literal-pathspecs", "ls-files", "--error-unmatch", "--", name },
-      { text = true, cwd = dir },
-      function(res)
-        vim.schedule(function()
-          cb(res.code == 0)
-        end)
-      end
-    )
-  end)
-  if not ok then
-    vim.schedule(function()
-      cb(false)
-    end)
-  end
+  lib_git.run_async(
+    { "--literal-pathspecs", "ls-files", "--error-unmatch", "--", name },
+    { dir = dir },
+    function(res)
+      cb(res.ok)
+    end,
+    git_cmd
+  )
 end
 
 return M
