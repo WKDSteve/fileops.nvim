@@ -349,6 +349,10 @@ function M.setup(cfg)
   local last_fire_ms_by_win = {}
   local gen_by_win = {}
 
+  -- The buffer that carries the preview: there is one at a time, and one
+  -- cleanup autocmd for it.
+  local shown_in = nil ---@type integer|nil
+
   local function bump_gen(win)
     gen_by_win[win] = (gen_by_win[win] or 0) + 1
     return gen_by_win[win]
@@ -416,6 +420,11 @@ function M.setup(cfg)
       end
 
       clear_line_diff(buf)
+      -- Its cleanup autocmd is about to be replaced by the one for `buf`.
+      if shown_in and shown_in ~= buf then
+        clear_line_diff(shown_in)
+      end
+      shown_in = buf
 
       if prefer_inline then
         local ok_gs, gs = pcall(require, "gitsigns")
