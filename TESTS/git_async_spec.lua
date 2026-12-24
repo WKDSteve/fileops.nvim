@@ -5,7 +5,7 @@
 -- vim.system callback consumer would).
 
 local function spec(H)
-  local ok = H.ok
+  local eq, ok = H.eq, H.ok
   local git = require("fileops.util.git")
 
   local dir = H.tmpdir()
@@ -58,6 +58,26 @@ local function spec(H)
   ok(not await(function(cb)
     git.is_tracked_async(untracked_path, cb)
   end), "is_tracked_async: false for a never-added file")
+
+  -- the repository names a program for its status questions; lib.nvim.git keeps it from running
+  if H.is_windows() or not pcall(require, "lib.nvim.git.safe") then
+    print("n/a   git_async_spec.lua: core.fsmonitor needs a shell and lib.nvim.git.safe")
+    return
+  end
+  local marker = dir .. "ran"
+  H.write_file(dir .. "monitor.sh", "#!/bin/sh\n: > '" .. marker .. "'\n")
+  assert(vim.uv.fs_chmod(dir .. "monitor.sh", 448)) -- 0700
+  run("git", "config", "core.fsmonitor", dir .. "monitor.sh")
+  run("git", "ls-files", "--error-unmatch", "--", "tracked.txt")
+  ok(vim.uv.fs_stat(marker) ~= nil, "a plain git runs it: the case tests what it says")
+  vim.fn.delete(marker)
+  ok(
+    await(function(cb)
+      git.is_tracked_async(tracked_path, cb)
+    end),
+    "is_tracked_async: true in a repository with core.fsmonitor"
+  )
+  eq(vim.uv.fs_stat(marker), nil, "is_tracked_async does not run the program of the repository")
 end
 
 return function(H)
