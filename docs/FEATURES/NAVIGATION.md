@@ -37,9 +37,8 @@ from claiming a key for it. Closes the flag/option audit's entries.
 
 `bulk_rename` prompts for a pattern and then a replacement; a bare keypress
 carries neither. After that it shows the preview and the dialog of
-`:File bulk rename`. `delete_force` is the `!`: the plain `delete` key refuses on
-a modified buffer and points at `:File! delete`, which is right for the
-default key but left the forced form reachable only by retyping the command.
+`:File bulk rename`. `delete_force` is the `!`: on a modified buffer the plain `delete` key asks
+first, like `:File delete`, and `delete_force` deletes without the question.
 
 - **Module:** `bindings/keymaps.lua` (`attach_actions`,
   `attach_cycle_filtered`, `bind`)
