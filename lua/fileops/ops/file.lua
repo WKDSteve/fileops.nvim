@@ -13,6 +13,7 @@ local fsops = require("lib.nvim.cross.fs.mutate")
 local expand_path = require("lib.nvim.cross.fs.expand_path")
 local excmd = require("fileops.util.excmd")
 local git = require("fileops.util.git")
+local rebuffer = require("fileops.util.rebuffer")
 local api, fn = vim.api, vim.fn
 local uv = vim.uv or vim.loop
 
@@ -452,6 +453,14 @@ local function move_or_rename(new_path, opts)
   if why_not then
     return false, why_not
   end
+  -- A buffer open on the destination: its unsaved changes are nobody's to
+  -- throw away, and while it is there this buffer cannot take the name.
+  local in_the_way = rebuffer.loaded_at(abs, b)
+  for _, other in ipairs(in_the_way) do
+    if vim.bo[other].modified then
+      return false, "the destination is open with unsaved changes: " .. abs
+    end
+  end
 
   local pok, perr = M.ensure_parent(abs)
   if not pok then
@@ -483,6 +492,15 @@ local function move_or_rename(new_path, opts)
     local ok, err = fsops.rename_file(old, abs, retry_opts(old, opts.retry))
     if not ok then
       return false, action .. " failed: " .. explain_fs_error(err)
+    end
+  end
+
+  for _, other in ipairs(in_the_way) do
+    if api.nvim_buf_is_valid(other) then
+      for _, win in ipairs(fn.win_findbuf(other)) do
+        pcall(api.nvim_win_set_buf, win, b)
+      end
+      pcall(api.nvim_buf_delete, other, { force = true })
     end
   end
 
