@@ -36,6 +36,11 @@ Which asset is offered is filetree.nvim's judgement. A newer filetree.nvim also
 keeps what it cannot prove to be an orphan and says why itself; with an older
 one, fileops names the assets that are still referenced elsewhere.
 
+The question appears when filetree.nvim's search is done, which may be while you
+already type somewhere else. So "Keep assets" is the focused button, and for
+half a second after it opens its letter and digit keys are ignored (with a
+current lib.nvim `<CR>` and a click too): deleting takes a deliberate answer.
+
 The question can stay open for any length of time, so each approved asset is
 compared once more right before its own delete (`lstat`: type, file identity,
 size, times; and where the path leads). One that was rewritten, replaced or
