@@ -799,8 +799,8 @@ end
 ---@param opts table
 ---@return integer|nil bufnr, string pathOrErr  nil bufnr: refused, the second value says why
 local function delete_current_guard(opts)
-  local b = cur_buf()
-  if not b then
+  local b = opts.bufnr or cur_buf()
+  if not b or not api.nvim_buf_is_valid(b) then
     return nil, "no valid buffer"
   end
 
@@ -890,14 +890,16 @@ end
 ---buffer closes once the file is in the trash. The checks before the delete
 ---(no file, unsaved changes, `on_before_delete`) still answer at once,
 ---through `cb`. `:File delete` and the delete keymaps take this path.
----@param opts? { force?: boolean, mode?: "trash"|"permanent", on_before_delete?: (fun(path: string): boolean|nil), refresh_explorers?: boolean, git_aware?: boolean, git_warn_only?: boolean, git_cmd?: string, retry?: FileOps.RetryConfig }
+---`opts.bufnr` names the buffer when a question was asked in between: the
+---current one may be another by the time it is answered.
+---@param opts? { bufnr?: integer, force?: boolean, mode?: "trash"|"permanent", on_before_delete?: (fun(path: string): boolean|nil), refresh_explorers?: boolean, git_aware?: boolean, git_warn_only?: boolean, git_cmd?: string, retry?: FileOps.RetryConfig }
 ---@param cb fun(ok: boolean, msg: string|nil, kept: string|nil)  kept: why the buffer is still open after a successful delete
 function M.delete_current_async(opts, cb)
   opts = opts or {}
   -- A second delete of the same file while the trash program still runs (the key pressed twice)
   -- would hand the trash a file that is about to be gone and report its failure; refuse it
   -- before the checks, so `on_before_delete` is not asked twice either.
-  local current = M.current_path()
+  local current = opts.bufnr and buf_path(opts.bufnr) or M.current_path()
   if current and deleting[current] then
     return cb(false, "already being deleted: " .. fn.fnamemodify(current, ":t"))
   end

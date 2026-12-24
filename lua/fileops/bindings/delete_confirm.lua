@@ -30,6 +30,11 @@ local M = {}
 ---deletes nothing, same as before this existed.
 ---@param dopts { force?: boolean, mode?: "trash"|"permanent", on_before_delete?: (fun(path: string): boolean|nil), refresh_explorers?: boolean, git_aware?: boolean, git_warn_only?: boolean, git_cmd?: string, retry?: table }
 function M.run(dopts)
+  -- The buffer this was asked for. Between here and the delete lie a dialog and
+  -- the scan for linked assets; deleting "the current buffer's file" at the end
+  -- of them deleted whatever file had been switched to meanwhile.
+  local buf = vim.api.nvim_get_current_buf()
+  local current = file.current_path()
   ---@internal
   ---The delete + cascade-delete-assets sequence, given the final opts
   ---(force resolved, by `!`/`opts.force` or by the confirm below).
@@ -38,11 +43,12 @@ function M.run(dopts)
     -- The cascade-delete-assets scan needs the file to still exist, so it
     -- runs BEFORE delete_current -- same prefetch-before-mutation ordering
     -- filetree.nvim's own refs engine uses.
-    filetree_assets.confirm(file.current_path(), function(approved_assets)
+    filetree_assets.confirm(current, function(approved_assets)
       -- Async: a trash delete (the default) waits for the OS trash program,
       -- PowerShell plus `Add-Type` on Windows, which used to freeze the
       -- editor for half a second and more on every delete.
-      file.delete_current_async(final_opts, function(d_ok, msg, kept)
+      local async_opts = vim.tbl_extend("force", final_opts, { bufnr = buf })
+      file.delete_current_async(async_opts, function(d_ok, msg, kept)
         local ok = notify.report(d_ok, msg)
         -- Only cascade once the primary file is actually gone: delete_current
         -- can legitimately fail (unsaved buffer without force, an
@@ -60,13 +66,12 @@ function M.run(dopts)
   -- The key pressed again while the first delete still waits for the trash:
   -- answer before any prompt (assets, unsaved changes), which would otherwise
   -- be asked a second time only for delete_current_async to refuse.
-  local current = file.current_path()
   if file.is_deleting(current) then
     notify.report(false, "already being deleted: " .. vim.fn.fnamemodify(current, ":t"))
     return
   end
 
-  if not dopts.force and vim.bo[vim.api.nvim_get_current_buf()].modified then
+  if not dopts.force and vim.bo[buf].modified then
     require("ui.kit").confirm({
       question = "Buffer has unsaved changes — delete anyway (force-close)?",
       choices = { "Yes, delete", "Cancel" },
