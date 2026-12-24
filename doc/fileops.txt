@@ -902,6 +902,7 @@ Checks:
     util/
       notify.lua             "[fileops] " notifier; soft lib.nvim.notify use
       git.lua                argv-only git helpers for the git_aware feature
+      entries.lua            entries of a folder, read under exactly its name
       excmd.lua              file-taking Ex commands run on the path as given
     ops/
       cycle.lua              directory listing, navigate, open_path, jump_edge

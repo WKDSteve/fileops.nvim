@@ -122,6 +122,7 @@ another with respect to them.
 | `overwrite_copy_spec.lua` | ops/file.lua: a copy! that fails leaves the file it was to replace. |
 | `destination_taken_spec.lua` | ops/file.lua, ops/bulk.lua: a dangling link or a folder at the destination. |
 | `destination_buffer_spec.lua` | ops/file.lua: move!/rename! onto a file that is open in a buffer. |
+| `literal_names_spec.lua` | a file or folder really called `$NAME` while that environment variable is set: operations act on it, not on what the variable spells; typed input is expanded exactly once. |
 | `write_after_move_spec.lua` | ops/file.lua, ops/bulk.lua: a plain `:w` works after a move and a bulk rename, and no byte changes for it. |
 | `write_existing_spec.lua` | ops/file.lua: `:File write` onto an existing file without `!` leaves the buffer its name. |
 | `cycle_same_name_spec.lua` | ops/cycle.lua: two names that differ only in case. |
