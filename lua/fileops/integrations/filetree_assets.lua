@@ -228,24 +228,45 @@ local function still_same(c)
 end
 
 ---Delete every approved asset from disk, via the same trash/permanent +
----git-awareness policy as the primary file (`fileops.ops.file.delete_path`),
----reporting one summary line rather than one notify per file. Each asset is
----looked at again right before it goes: one that was rewritten, replaced or
----turned into a link since it was offered is left in place and named.
+---git-awareness policy as the primary file (`fileops.ops.file.delete_paths_async`),
+---reporting one summary line rather than one notify per file. What could not be
+---deleted is named with its reason in one warning. Each asset is looked at again
+---right before it goes: one that was rewritten, replaced or turned into a link
+---since it was offered is left in place and named.
 ---@param assets FiletreeAssetCandidate[]  As `M.confirm` handed them out; any other is left in place.
 ---@param opts table  The same opts `:File delete` built for the primary file.
 function M.delete(assets, opts)
   local file = require("fileops.ops.file")
-  local ok_count = 0
-  for _, c in ipairs(assets) do
-    local same, why = still_same(c)
-    if not same then
-      notify.warn(string.format("asset left in place, %s: %s", why, c.resolved))
-    elseif file.delete_path(c.resolved, opts) then
-      ok_count = ok_count + 1
-    end
+  local paths, by_path = {}, {}
+  for i, c in ipairs(assets) do
+    paths[i], by_path[c.resolved] = c.resolved, c
   end
-  notify.info(string.format("cascade-deleted %d/%d asset(s)", ok_count, #assets))
+  local looked_at = vim.tbl_extend("force", opts or {}, {
+    keep = function(path)
+      local same, why = still_same(by_path[path])
+      if not same then
+        notify.warn(string.format("asset left in place, %s: %s", why, path))
+      end
+      return not same
+    end,
+  })
+  local done = notify.when_slow(string.format("still deleting %d asset(s) …", #assets))
+  -- in the background: the trash program of Windows takes half a second and more
+  file.delete_paths_async(paths, looked_at, function(results)
+    done()
+    local ok_count, failed = 0, {}
+    for i, result in ipairs(results) do
+      if result.ok then
+        ok_count = ok_count + 1
+      elseif not result.kept then
+        failed[#failed + 1] = basenames({ assets[i] })[1] .. ": " .. tostring(result.msg)
+      end
+    end
+    notify.info(string.format("cascade-deleted %d/%d asset(s)", ok_count, #assets))
+    if #failed > 0 then
+      notify.warn("not deleted:\n" .. table.concat(failed, "\n"))
+    end
+  end)
 end
 
 return M

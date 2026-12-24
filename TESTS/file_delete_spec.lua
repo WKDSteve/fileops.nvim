@@ -472,6 +472,84 @@ local function spec(H)
     file.delete_path(missing, { mode = "permanent" })
     eq(#events, failed_count, "a failed delete_path fires no FileopsChanged event")
 
+    -- the async one: a folder does not stop the editor, a start that raises is a failure
+    local pending
+    local restore = H.stub("lib.nvim.fs.trash", {
+      trash = function(path, cb)
+        if path:find("raises", 1, true) then
+          error("no program")
+        end
+        pending = cb
+      end,
+    })
+    local folder, said = dir .. "folder", nil
+    local function keep(p_ok, p_msg)
+      said = { p_ok, p_msg }
+    end
+    fn.mkdir(folder, "p")
+    fn.mkdir(dir .. "raises", "p")
+    local before = #events
+    file.delete_path_async(folder, {}, keep)
+    eq(said, nil, "delete_path_async returns before the program is done")
+    fn.delete(folder, "d")
+    pending(true)
+    vim.wait(1000, function()
+      return said ~= nil
+    end)
+    ok(said and said[1], "delete_path_async: done: " .. vim.inspect(said))
+    eq(#events, before + 1, "delete_path_async fires FileopsChanged")
+    file.delete_path_async(dir .. "raises", {}, keep)
+    ok(
+      not said[1] and said[2]:find("no program", 1, true),
+      "delete_path_async: a start that raises"
+    )
+    file.delete_path_async(folder, {}, keep)
+    ok(said[2]:find("does not exist", 1, true), "delete_path_async: nothing there")
+    eq(#events, before + 1, "delete_path_async: a failure fires nothing")
+    restore()
+
+    -- several: one program where lib.nvim has `trash_many`, one after the other where not
+    for _, many in ipairs({ true, false }) do
+      local names, calls, results = { "m1", "none", "m2", "m3" }, 0, nil
+      for _, name in ipairs({ "m1", "m2", "m3" }) do
+        H.write_file(dir .. name, "x")
+      end
+      local function answer(path)
+        local p_ok = path:sub(-2) ~= "m2"
+        return { ok = p_ok, err = not p_ok and "no trash for it" or nil }
+      end
+      restore = H.stub("lib.nvim.fs.trash", {
+        trash_many = many and function(paths, cb)
+          calls = calls + 1
+          cb(vim.tbl_map(answer, paths))
+        end or nil,
+        trash = function(path, cb)
+          calls = calls + 1
+          cb(answer(path).ok, answer(path).err)
+        end,
+      })
+      local fired = #events
+      file.delete_paths_async(
+        vim.tbl_map(function(name)
+          return dir .. name
+        end, names),
+        {},
+        function(got)
+          results = got
+        end
+      )
+      vim.wait(1000, function()
+        return results ~= nil
+      end)
+      restore()
+      local how = many and "trash_many: " or "one by one: "
+      eq(calls, many and 1 or 3, how .. "programs")
+      eq(#events, fired + 2, how .. "FileopsChanged for each that went")
+      eq(results[1].msg, "trashed m1", how .. "the first")
+      ok(results[2].msg:find("does not exist", 1, true), how .. "one that is not there")
+      eq(results[3].msg, "trash failed: no trash for it", how .. "one that stays")
+      eq(results[4].ok, true, how .. "the last")
+    end
     vim.api.nvim_del_augroup_by_id(group)
 
     -- Regression: `delete_path`'s existence check accepts a directory

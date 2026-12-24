@@ -150,6 +150,30 @@ local function spec(H)
   vim.api.nvim_buf_delete(0, { force = true })
   restore_kit()
 
+  -- ── it takes long ────────────────────────────────────────────────────────
+  local notify = require("fileops.util.notify")
+  local real_ms = notify.SLOW_MS
+  notify.SLOW_MS = 20
+  local real_trash = trash.trash
+  trash.trash = function(_, cb)
+    vim.defer_fn(function()
+      cb(said.ok, said.err, said)
+    end, 200)
+  end
+  seen = delete("slow.txt", nil, false, function()
+    vim.wait(100) -- a question is open: nothing runs
+  end)
+  local still = vim.tbl_filter(function(n)
+    return n.msg:find("still deleting slow.txt", 1, true) ~= nil
+  end, seen)
+  eq(#still, 1, "it says once that it still runs: " .. vim.inspect(seen))
+  trash.trash = real_trash
+  seen = delete("quick.txt", nil, false, function()
+    vim.wait(100)
+  end)
+  eq(#seen, 0, "a quick one, the question is open for long: no message")
+  notify.SLOW_MS = real_ms
+
   -- ── it does not ask, the reason is said ──────────────────────────────────
   local function refused(what, name, opts)
     local got, where = delete(name, opts)

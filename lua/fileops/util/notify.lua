@@ -60,6 +60,25 @@ function M.debug(msg)
   end
 end
 
+---How long something may run in the background before it is worth a message (ms).
+M.SLOW_MS = 2000
+
+---Say `msg` when something still runs after `SLOW_MS`.
+---@param msg string
+---@return fun() done  To be called once it does not run any more, or something else is shown.
+function M.when_slow(msg)
+  local timer = vim.defer_fn(function()
+    M.info(msg)
+  end, M.SLOW_MS)
+  return function()
+    if timer and not timer:is_closing() then
+      timer:stop()
+      timer:close()
+    end
+    timer = nil
+  end
+end
+
 ---Whether lib.nvim's notifier is in use (for :checkhealth reporting).
 ---@return boolean
 function M.using_lib()

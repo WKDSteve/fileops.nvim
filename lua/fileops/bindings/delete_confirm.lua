@@ -71,9 +71,24 @@ function M.run(dopts)
       -- Async: a trash delete (the default) waits for the OS trash program,
       -- PowerShell plus `Add-Type` on Windows, which used to freeze the
       -- editor for half a second and more on every delete.
-      local async_opts =
-        vim.tbl_extend("force", final_opts, { bufnr = buf, on_no_trash = on_no_trash })
+      local function slow()
+        return notify.when_slow(
+          "still deleting " .. vim.fn.fnamemodify(current or "", ":t") .. " …"
+        )
+      end
+      local done = slow()
+      local async_opts = vim.tbl_extend("force", final_opts, {
+        bufnr = buf,
+        on_no_trash = on_no_trash and function(path, result, answer)
+          done()
+          on_no_trash(path, result, function(yes)
+            done = yes and slow() or done
+            answer(yes)
+          end)
+        end,
+      })
       file.delete_current_async(async_opts, function(d_ok, msg, kept)
+        done()
         local ok = notify.report(d_ok, msg)
         -- Only cascade once the primary file is actually gone: delete_current
         -- can legitimately fail (unsaved buffer without force, an

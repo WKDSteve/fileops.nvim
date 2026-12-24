@@ -153,6 +153,61 @@ local function spec(H)
     require("fileops.config").setup({ delete = { mode = "permanent" } })
   end
 
+  -- ── assets that stay: one warning with the reason of each ─────────────────
+  -- before, only "cascade-deleted 0/2 asset(s)" was said, and the editor stood still for each
+  do
+    local dir = H.tmpdir()
+    H.write_file(dir .. "a.png", "a")
+    -- an asset is only deleted when a fresh look says it is still the one that was offered
+    local function looked_at(name)
+      return {
+        resolved = dir .. name,
+        fileops_unchanged = function()
+          return true
+        end,
+      }
+    end
+    local pending
+    local restore = H.stub("lib.nvim.fs.trash", {
+      trash = function(_, cb)
+        pending = cb
+      end,
+      trash_blocking = function()
+        error("an asset must not wait for the trash program")
+      end,
+    })
+    local slow = require("fileops.util.notify")
+    local real_ms = slow.SLOW_MS
+    slow.SLOW_MS = 20
+    local seen = H.notifications(function()
+      require("fileops.integrations.filetree_assets").delete(
+        { looked_at("a.png"), looked_at("gone.png") },
+        { mode = "trash" }
+      )
+      vim.wait(200) -- the program is slow
+      pending(false, "there is no trash for it")
+      vim.wait(200)
+    end)
+    local quick = H.notifications(function()
+      require("fileops.integrations.filetree_assets").delete(
+        { looked_at("gone.png") },
+        { mode = "trash" }
+      )
+      vim.wait(100)
+    end)
+    ok(not H.notified(quick, "still deleting"), "assets: a quick one is not called slow")
+    slow.SLOW_MS = real_ms
+    restore()
+    eq(#seen, 3, "assets that stay: slow, the summary and one warning")
+    ok(seen[1].msg:find("still deleting 2", 1, true), "assets that stay: it says that it runs")
+    eq(seen[3].level, vim.log.levels.WARN, "assets that stay: a warning")
+    ok(
+      seen[3].msg:find("a.png: trash failed: there is no trash for it", 1, true)
+        and seen[3].msg:find("gone.png: path does not exist", 1, true),
+      "assets that stay: each with its reason: " .. seen[3].msg
+    )
+  end
+
   -- ── present, ask mode, user confirms: both deleted, dialog shown ─────────
   do
     local dir = H.tmpdir()
@@ -503,14 +558,18 @@ local function spec(H)
     -- a double: nothing reaches the machine's trash
     local pending, trashed = nil, {}
     local restore = H.stub("lib.nvim.fs.trash", {
-      trash = function(_path, cb)
-        pending = cb
-      end,
-      trash_blocking = function(path)
+      trash = function(path, cb)
+        if pending == nil then
+          pending = cb -- the note: answered below
+          return
+        end
         trashed[#trashed + 1] = vim.fn.fnamemodify(path, ":t")
         vim.fn.delete(path)
         H.write_file(paths[3], "rewritten while first.png went")
-        return true, nil
+        cb(true, nil)
+      end,
+      trash_blocking = function()
+        error("an asset must not wait for the trash program")
       end,
     })
 
@@ -522,7 +581,10 @@ local function spec(H)
     vim.wait(1000, function()
       return not require("fileops.ops.file").is_deleting(vim.fn.fnamemodify(victim, ":p"))
     end)
-    vim.wait(100)
+    vim.wait(1000, function()
+      return #trashed > 0
+    end)
+    vim.wait(200)
     restore()
 
     eq(table.concat(trashed, ","), "first.png", "per asset: only the unchanged one went")
@@ -530,6 +592,50 @@ local function spec(H)
     eq(vim.fn.filereadable(paths[3]), 1, "per asset: changed during another asset's delete, stays")
     cleanup_stubs()
     require("fileops.config").setup({ delete = { mode = "permanent" } })
+  end
+
+  -- one trash program for all of them: what is handed to it was looked at just before
+  do
+    local dir = H.tmpdir()
+    local assets, given = {}, {}
+    for i, name in ipairs({ "one.png", "changed.png", "two.png" }) do
+      H.write_file(dir .. name, name)
+      assets[i] = {
+        resolved = dir .. name,
+        fileops_unchanged = function()
+          return name ~= "changed.png", "it changed after it was checked"
+        end,
+      }
+    end
+    local restore = H.stub("lib.nvim.fs.trash", {
+      trash = function()
+        error("several assets go with one program")
+      end,
+      trash_many = function(paths, cb)
+        local results = {}
+        for i, path in ipairs(paths) do
+          given[i] = vim.fn.fnamemodify(path, ":t")
+          results[i] = { ok = true }
+        end
+        cb(results)
+      end,
+    })
+    local seen = H.notifications(function()
+      require("fileops.integrations.filetree_assets").delete(assets, { mode = "trash" })
+      vim.wait(200)
+    end)
+    restore()
+    eq(
+      table.concat(given, ","),
+      "one.png,two.png",
+      "trash_many: the changed one is not handed over"
+    )
+    ok(
+      H.notified(seen, "asset left in place, it changed after it was checked"),
+      "trash_many: it is named"
+    )
+    ok(H.notified(seen, "cascade-deleted 2/3 asset(s)"), "trash_many: the summary")
+    ok(not H.notified(seen, "not deleted:"), "trash_many: a kept one is no failure")
   end
 end
 
