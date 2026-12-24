@@ -73,7 +73,8 @@ function M.mv(old, new, git_cmd)
 end
 
 ---Delete a tracked file via `git rm -f` (removes from the index and the
----working tree in one step).
+---working tree in one step). The path is a path and no pattern: without
+---`--literal-pathspecs`, deleting `note[12].md` also deleted `note1.md`.
 ---@param path string  Absolute path.
 ---@param git_cmd? string
 ---@return boolean ok
@@ -82,7 +83,9 @@ function M.rm(path, git_cmd)
   git_cmd = git_cmd or "git"
   local dir = fn.fnamemodify(path, ":p:h")
   local ok, res = pcall(function()
-    return vim.system({ git_cmd, "rm", "-f", "--", path }, { text = true, cwd = dir }):wait()
+    return vim
+      .system({ git_cmd, "--literal-pathspecs", "rm", "-f", "--", path }, { text = true, cwd = dir })
+      :wait()
   end)
   if not ok then
     return false, tostring(res)
@@ -110,7 +113,7 @@ function M.is_tracked_async(path, cb, git_cmd)
   local name = fn.fnamemodify(path, ":t")
   local ok = pcall(function()
     vim.system(
-      { git_cmd, "ls-files", "--error-unmatch", "--", name },
+      { git_cmd, "--literal-pathspecs", "ls-files", "--error-unmatch", "--", name },
       { text = true, cwd = dir },
       function(res)
         vim.schedule(function()

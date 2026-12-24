@@ -118,6 +118,7 @@ another with respect to them.
 | `explorer_integration_spec.lua` | `ops/file.lua`'s explorer-refresh path against REAL neo-tree.nvim/nvim-tree.lua — optional, see below. |
 | `testing_config_spec.lua` | The project's `.testing.lua`: evaluable without the editor API, no directory allowed as a write root, only neo-tree's log file let through the fs guard. |
 | `delete_target_spec.lua` | bindings/delete_confirm.lua: the file that is deleted is the one asked for, also when another buffer became current meanwhile. |
+| `git_pathspec_spec.lua` | util/git.lua: a file name with glob characters is no pattern for git (real temp repo). |
 
 `platform_spec.lua` is gone: `util/platform.lua` was removed in favour of
 `lib.nvim.cross.fs.mutate`, and that behaviour (`mkdir_p`, `copy_file`,
