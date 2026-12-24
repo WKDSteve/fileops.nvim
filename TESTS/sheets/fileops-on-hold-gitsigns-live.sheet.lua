@@ -18,6 +18,32 @@ local INLINE = [[(function()
   end
   return nil
 end)()]]
+-- The committed text the preview shows, one entry per line. Where it stands depends on the gitsigns version: in the
+-- virtual lines themselves (cut into chunks by the word diff), or in a float laid over them, the virtual lines then
+-- holding only the line numbers. Of the float only the visible lines count: its buffer is the whole committed file.
+local SHOWN = [[(function()
+  local out = {}
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    local cfg = vim.api.nvim_win_get_config(win)
+    if cfg.relative == "win" and cfg.win == vim.api.nvim_get_current_win() then
+      local buf = vim.api.nvim_win_get_buf(win)
+      local first = vim.fn.line("w0", win)
+      vim.list_extend(out, vim.api.nvim_buf_get_lines(buf, first - 1, vim.fn.line("w$", win), false))
+    end
+  end
+  if #out > 0 then
+    return out
+  end
+  for _, chunks in ipairs(]] .. INLINE .. [[ or {}) do
+    local text = ""
+    for _, chunk in ipairs(chunks) do
+      text = text .. chunk[1]
+    end
+    -- without the line number in front, where the version draws one
+    out[#out + 1] = vim.trim((text:gsub("^%s*%d+%s+", "")))
+  end
+  return out
+end)()]]
 
 return {
   id = "fileops.on-hold-gitsigns-live",
@@ -66,8 +92,8 @@ return {
       note = "gitsigns' inline preview appears",
     },
     {
-      expect = [[vim.inspect(]] .. INLINE .. [[):find("line 20", 1, true) ~= nil]],
-      note = "it shows the committed line",
+      expect = "vim.deep_equal(" .. SHOWN .. [[, { "line 20" })]],
+      note = "it shows the committed line, and only that one",
     },
     { expect = OWN .. " == 0", note = "no previous: … of fileops' own" },
     {
