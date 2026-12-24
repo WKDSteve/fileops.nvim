@@ -115,7 +115,7 @@ another with respect to them.
 | `on_hold_preview_spec.lua` | `features/on_hold.lua`'s preview itself: the git blame/show fallback against a real temp repo, `truncate()`'s character-vs-byte handling, `only_tracked`, an uncommitted line, the `gitsigns.preview_hunk_inline()` branch (including its own failure), `restore_view`, and the cleanup autocmd. |
 | `init_api_spec.lua` | `init.lua`: `setup()` and its idempotence, plus every public API function. |
 | `health_menu_spec.lua` | `health.lua` against a recorded `vim.health`, and `integrations/menu.lua`'s entries and what they run. |
-| `filetree_assets_spec.lua` | `integrations/filetree_assets.lua`: the cascade-delete-assets seam behind `:File delete`. |
+| `filetree_assets_spec.lua` | `integrations/filetree_assets.lua`: the cascade-delete-assets seam behind `:File delete`, what is left alone and what is said about it, with and without the newer `refs.assets` functions of filetree.nvim. |
 | `explorer_integration_spec.lua` | `ops/file.lua`'s explorer-refresh path against REAL neo-tree.nvim/nvim-tree.lua — optional, see below. |
 | `testing_config_spec.lua` | The project's `.testing.lua`: evaluable without the editor API, no directory allowed as a write root, only neo-tree's log file let through the fs guard. |
 | `delete_target_spec.lua` | bindings/delete_confirm.lua: the file that is deleted is the one asked for, also when another buffer became current meanwhile. |
