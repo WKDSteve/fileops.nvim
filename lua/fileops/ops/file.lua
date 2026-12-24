@@ -502,6 +502,13 @@ end
 -- ─── Rename / Move ────────────────────────────────────────────────────────────
 
 ---@internal
+---@param abs string
+---@return string
+local function taken(abs)
+  return "destination already exists (use ! to overwrite): " .. abs
+end
+
+---@internal
 ---Why nothing may be moved or copied to `abs`, nil when it may. Looked up
 ---without following a link: a dangling one is something that is there, too.
 ---@param abs string
@@ -512,9 +519,68 @@ local function refusal(abs, bang)
     return "destination is a directory: " .. abs
   end
   if uv.fs_lstat(abs) and not bang then
-    return "destination already exists (use ! to overwrite): " .. abs
+    return taken(abs)
   end
   return nil
+end
+
+---@internal
+---The message for a rename or copy that failed. The destination can turn up
+---after `refusal` has looked; lib.nvim reports that as `EEXIST` then.
+---@param what string
+---@param err string|nil
+---@param abs string
+---@return string
+local function failed(what, err, abs)
+  if tostring(err):match("^EEXIST") then
+    return taken(abs)
+  end
+  return what .. " failed: " .. explain_fs_error(err)
+end
+
+---@internal
+---`git mv -f`, but only to a name that is free. git replaces what is there
+---with `-f`, and what turned up since `refusal` looked would be gone. So the
+---file gets the new name as a second one first (a hard link never replaces
+---anything) and git finds the file itself there. Without hard links an empty
+---file holds the name.
+---@param old string
+---@param abs string
+---@param git_cmd string|nil
+---@return boolean ok
+---@return string|nil err  "EEXIST…" when the name is taken
+local function git_mv_new(old, abs, git_cmd)
+  local linked, err, code = uv.fs_link(old, abs)
+  if not linked and code ~= "EEXIST" then
+    local fd
+    fd, err, code = uv.fs_open(abs, "wx", 384) -- 0600
+    if fd then
+      uv.fs_close(fd)
+    end
+  end
+  local held = uv.fs_lstat(abs)
+  if code or not held then
+    return false, err
+  end
+  ---@param path string
+  ---@return boolean
+  local function is_held(path)
+    local st = uv.fs_lstat(path)
+    return st ~= nil and st.ino == held.ino and st.dev == held.dev
+  end
+
+  local ok, git_err = git.mv(old, abs, git_cmd)
+  if ok then
+    -- A rename between two names of one file does nothing (POSIX).
+    if linked and is_held(abs) and is_held(old) then
+      uv.fs_unlink(old)
+    end
+    return true, nil
+  end
+  if is_held(abs) and (linked and is_held(old) or uv.fs_lstat(abs).size == 0) then
+    uv.fs_unlink(abs)
+  end
+  return false, git_err
 end
 
 ---@internal
@@ -585,17 +651,23 @@ local function move_or_rename(new_path, opts)
   local used_git = false
 
   if tracked and not opts.git_warn_only then
-    local gok, gerr = git.mv(old, abs, opts.git_cmd)
+    local mv = opts.bang and git.mv or git_mv_new
+    local gok, gerr = mv(old, abs, opts.git_cmd)
     if not gok then
+      if tostring(gerr):match("^EEXIST") then
+        return false, taken(abs)
+      end
       return false, action .. " failed (git mv): " .. tostring(gerr)
     end
     used_git = true
   end
 
   if not used_git then
-    local ok, err = fsops.rename_file(old, abs, retry_opts(old, opts.retry))
+    local ropts = retry_opts(old, opts.retry)
+    ropts.excl = not opts.bang -- a lib.nvim that is older ignores it
+    local ok, err = fsops.rename_file(old, abs, ropts)
     if not ok then
-      return false, action .. " failed: " .. explain_fs_error(err)
+      return false, failed(action, err, abs)
     end
   end
 
@@ -691,13 +763,17 @@ end
 ---Copy `src` to `dest`. An existing `dest` is replaced only once the copy is
 ---complete: copying straight into it empties it first, and libuv removes it
 ---when the copy fails half way (disk full, share gone) -- both files' worth of
----"overwrite" for nothing.
+---"overwrite" for nothing. With `ropts.excl` nothing is replaced, also not what
+---turns up while the copy is made; a lib.nvim that is older cannot do that.
 ---@param src string
 ---@param dest string
 ---@param ropts table
 ---@return boolean ok
 ---@return string|nil err
 local function copy_over(src, dest, ropts)
+  if ropts.excl and fsops.has_excl then
+    return fsops.copy_file(src, dest, ropts)
+  end
   -- a link is written through, as before: what it points to is what is replaced
   local real = uv.fs_realpath(dest)
   if not real or real == uv.fs_realpath(src) then
@@ -766,9 +842,11 @@ function M.duplicate(new_path, opts)
     end
   end
 
-  local ok, err = copy_over(src, abs, retry_opts(src, opts.retry))
+  local ropts = retry_opts(src, opts.retry)
+  ropts.excl = not opts.bang
+  local ok, err = copy_over(src, abs, ropts)
   if not ok then
-    return false, "copy failed: " .. explain_fs_error(err)
+    return false, failed("copy", err, abs)
   end
 
   if open then
