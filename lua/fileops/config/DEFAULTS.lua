@@ -85,7 +85,8 @@ return {
       --                                  (`:File next *.lua` as a key)
       --   delete_force                   the `:File! delete` form
       --   path / cd / info / lockinfo    the matching `:File` subcommands
-      --   bulk_rename                    prompts for pattern + replacement
+      --   bulk_rename                    prompts for pattern + replacement, then
+      --                                  previews and asks like `:File bulk rename`
       --
       -- next_filtered = "<leader>ng",
       -- prev_filtered = "<leader>pg",

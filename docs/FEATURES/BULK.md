@@ -19,9 +19,15 @@ still proceeds and the skip is reported), to overwrite it, or to cancel; `!`
 drops the skip choice, and the dialog then starts on Cancel. Any open buffer pointing at a renamed file is
 re-pointed at the new path (no reload, same as `move`).
 
-- **Module:** `ops/bulk.lua` (`M.plan`, `M.execute`)
+The `bulk_rename` keymap (unset by default) prompts for the pattern and the
+replacement and then runs the same preview and dialog as the command without
+`!`, in the current buffer's directory.
+
+- **Module:** `ops/bulk.lua` (`M.plan`, `M.execute`),
+  `bindings/bulk_confirm.lua` (preview + dialog, shared by command and keymap)
 - **Usercmds:** `:File[!] bulk rename {pattern} {replacement}` — see
   [docs/commands.md](../commands.md#file-bulk-rename-pattern-replacement)
+- **Keymap:** `opts.keymaps.lhs.bulk_rename`
 
 ## Change directory (`:File cd`)
 

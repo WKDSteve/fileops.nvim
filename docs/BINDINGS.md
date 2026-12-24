@@ -43,7 +43,7 @@ is bound unless you name an `lhs`:
 | `cd` | n | `cd` to the current file's directory |
 | `info` | n | Show file info |
 | `lockinfo` | n | Diagnose which process locks this file |
-| `bulk_rename` | n | Bulk rename in this directory (prompts for pattern, then replacement) |
+| `bulk_rename` | n | Bulk rename in this directory (prompts for pattern, then replacement; then preview + confirm like `:File bulk rename`) |
 
 The prompting ones prompt because a bare keypress carries no argument: a glob
 for the filtered cycle, a pattern and a replacement for the bulk rename. The

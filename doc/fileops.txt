@@ -601,6 +601,9 @@ default (`session_compat.enable`, see |fileops-config|).
     :File bulk rename %.txt$ .md
     :File! bulk rename ^old_ new_
 <
+  The `bulk_rename` keymap (`keymaps.lhs.bulk_rename`, unset by default)
+  prompts for the pattern and the replacement, then shows the same preview
+  and dialog as the command without `!`.
 
 :File cd [scope]                                          *:File-cd*
   Change the working directory to the directory of the current buffer's file,
@@ -889,6 +892,8 @@ Checks:
     bindings/usrcmds.lua     :File command with subcommand dispatch
     bindings/keymaps.lua     Per-key configurable keymap registrations
                               (which-key group labels are a field of the spec)
+    bindings/bulk_confirm.lua  bulk-rename preview + dialog, shared by the
+                              command and the keymap
     bindings/autocmds.lua    auto_mkdir/on_hold/conflict_marks/gitsuite_events
                               registration
     health.lua               checkhealth provider
@@ -919,7 +924,8 @@ otherwise fileops.nvim falls back to plain `vim.notify`.
 `ui.nvim` is likewise required: `ui.kit` is a bare, unguarded `require` at
 every call site backing an interactive prompt fileops has no other UI for
 (`ops/cycle.lua`'s modified-buffer confirm, `bindings/usrcmds.lua`'s
-missing-destination prompt and bulk-rename confirm, `bindings/keymaps.lua`,
+missing-destination prompt, `bindings/bulk_confirm.lua`'s bulk-rename
+confirm, `bindings/keymaps.lua`,
 and `integrations/filetree_assets.lua` / `integrations/menu.lua`). There is
 no `vim.ui.select`/`vim.ui.input` fallback; without ui.nvim those prompts
 raise an error when triggered.
