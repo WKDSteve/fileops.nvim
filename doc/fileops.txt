@@ -591,9 +591,11 @@ default (`session_compat.enable`, see |fileops-config|).
 
   Shows a preview of every `old -> new` pair, then asks for confirmation via
   a `ui.kit.confirm` dialog ("Rename N file(s)" / "Cancel"; requires ui.nvim
-  — there is no fallback) before touching disk. `!` allows overwriting existing
-  destinations; without it a conflicting destination is skipped and
-  reported (other files in the batch still get renamed). Any open buffer
+  — there is no fallback) before touching disk. Destinations that exist
+  already are marked `(exists)` in the preview, and the dialog offers to skip
+  them (where it starts; the rest is renamed and what was kept is reported),
+  to overwrite them, or to cancel. `!` still asks: it only drops the skip
+  choice, and the dialog then starts on Cancel. Any open buffer
   pointing at a renamed file is re-pointed at the new path (no reload — same
   as |:File-move|), and each successful rename fires the usual
   `User FileopsChanged` event (see |fileops-autocmds|). >
