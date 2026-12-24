@@ -513,6 +513,8 @@ local function move_or_rename(new_path, opts)
     pcall(function()
       vim.cmd("edit")
     end)
+  else
+    rebuffer.settle(b)
   end
 
   M.notify_change(action, abs, opts)

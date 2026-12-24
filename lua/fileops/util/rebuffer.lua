@@ -34,4 +34,71 @@ function M.loaded_at(path, except)
   return out
 end
 
+---@internal
+---The bytes a `:write` of `bufnr` would produce, nil when that cannot be told
+---without writing (another encoding than UTF-8, old Mac line ends).
+---@param bufnr integer
+---@return string|nil
+local function bytes_of(bufnr)
+  local bo = vim.bo[bufnr]
+  local enc = bo.fileencoding
+  if (enc ~= "" and enc ~= "utf-8") or vim.o.encoding ~= "utf-8" or bo.fileformat == "mac" then
+    return nil
+  end
+  local eol = (bo.fileformat == "dos" and not bo.binary) and "\r\n" or "\n"
+  local lines = api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  for i, line in ipairs(lines) do
+    lines[i] = line:gsub("\n", "\0") -- how a buffer line holds a NUL byte
+  end
+  return ((bo.bomb and not bo.binary) and "\239\187\191" or "")
+    .. table.concat(lines, eol)
+    .. (bo.endofline and eol or "")
+end
+
+---@internal
+---@param path string
+---@return string|nil
+local function read(path)
+  local fd = io.open(path, "rb")
+  if not fd then
+    return nil
+  end
+  local data = fd:read("*a")
+  fd:close()
+  return data
+end
+
+---Make a plain `:w` work in a buffer that was just renamed along with its file.
+---
+---Neovim marks a renamed buffer as one that never read its file, and refuses
+---the next `:w` with E13 ("File exists, add ! to override"). Only writing the
+---buffer lifts that. So the buffer is written once, without autocommands, and
+---only when that changes no byte: it has no unsaved changes and the file holds
+---exactly its text. In every other case (changed on disk by someone else, not
+---writable) nothing is written, and E13 says what it is there to say.
+---@param bufnr integer
+---@return boolean done
+function M.settle(bufnr)
+  if not api.nvim_buf_is_loaded(bufnr) then
+    return false
+  end
+  local bo = vim.bo[bufnr]
+  local path = api.nvim_buf_get_name(bufnr)
+  if bo.modified or bo.readonly or bo.buftype ~= "" or fn.filewritable(path) ~= 1 then
+    return false
+  end
+  local text = bytes_of(bufnr)
+  if not text or read(path) ~= text then
+    return false
+  end
+  local fixeol, backup, patchmode = bo.fixendofline, vim.o.backup, vim.o.patchmode
+  -- no line end added, no `file~` left beside it
+  bo.fixendofline, vim.o.backup, vim.o.patchmode = false, false, ""
+  local ok = pcall(api.nvim_buf_call, bufnr, function()
+    vim.cmd("silent noautocmd keepalt lockmarks write!")
+  end)
+  bo.fixendofline, vim.o.backup, vim.o.patchmode = fixeol, backup, patchmode
+  return ok
+end
+
 return M

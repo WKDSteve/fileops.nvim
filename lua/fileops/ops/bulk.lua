@@ -6,6 +6,7 @@ local M = {}
 
 local fsops = require("lib.nvim.cross.fs.mutate")
 local file = require("fileops.ops.file")
+local rebuffer = require("fileops.util.rebuffer")
 local api, fn = vim.api, vim.fn
 local uv = vim.uv or vim.loop
 
@@ -583,6 +584,7 @@ function M.execute(plan, opts)
       -- buffer's `:w` would write the old name back.
       if pcall(api.nvim_buf_set_name, b, to) then
         buf_key[b] = kt
+        rebuffer.settle(b)
       else
         notes[#notes + 1] = ("buffer %d still shows %s: another buffer is named %s"):format(
           b,
