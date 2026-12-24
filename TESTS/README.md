@@ -120,6 +120,7 @@ another with respect to them.
 | `explorer_integration_spec.lua` | `ops/file.lua`'s explorer-refresh path against REAL neo-tree.nvim/nvim-tree.lua — optional, see below. |
 | `testing_config_spec.lua` | The project's `.testing.lua`: evaluable without the editor API, no directory allowed as a write root, only neo-tree's log file let through the fs guard. |
 | `delete_target_spec.lua` | bindings/delete_confirm.lua: the file that is deleted is the one asked for, also when another buffer became current meanwhile. |
+| `no_trash_spec.lua` | A file without a trash: when `:File delete` asks and what the answers do, when it does not ask (`!`, no UI, blocking, an older lib.nvim). |
 | `git_pathspec_spec.lua` | util/git.lua: a file name with glob characters is no pattern for git (real temp repo). |
 | `late_target_spec.lua` | rename/move/duplicate/copy/bulk without `!`: a destination that turns up after the check stays, with git, without hard links and in a bulk rename. |
 | `respelling_spec.lua` | rename/move from `Foo.txt` to `foo.txt` without `!` on a file system that ignores case (played by stand-ins), also with git; two entries under Linux stay refused. |
