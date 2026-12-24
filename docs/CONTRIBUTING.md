@@ -34,7 +34,7 @@ Work in a scratch directory. Several subcommands delete files.
 - **`!` overrides safety, nothing else.** The existing-file guard and the
   modified-buffer confirmation are what the bang is for. Do not use it to select
   a different behaviour.
-- **Every path argument is optional.** Omitting it opens a `vim.ui.input` prompt,
+- **Every path argument is optional.** Omitting it opens a `ui.kit.input` prompt,
   never an error.
 - Commands are registered through `lib.nvim.bindings.usercmd.composer`.
 - Descriptive commit messages.

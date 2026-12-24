@@ -120,13 +120,15 @@ the way it does in Lua, so `:File bulk rename .txt .md` also touches
 ```
 
 It always shows the full `old → new` preview via a notification *before* the
-`vim.ui.select` confirm prompt appears — read the preview, not just the
+confirm dialog (`ui.kit.confirm`) appears — read the preview, not just the
 count, since a pattern that's slightly too broad only announces itself there.
 Files the pattern doesn't match, or that `gsub` leaves unchanged, are quietly
-excluded from the plan rather than erroring. Without `!`, a conflicting
-destination is skipped and reported while the rest of the batch still
-completes — so a partial `N/total renamed` result is expected behavior for a
-directory with pre-existing name collisions, not a bug.
+excluded from the plan rather than erroring. Destinations that exist already
+are marked `(exists)` in the preview, and the dialog asks what to do with them:
+skip them (where the dialog starts; the rest is renamed and what was kept is
+reported), overwrite them, or cancel. `!` does not silence the dialog: it only
+drops the skip choice, and the dialog then starts on Cancel. Two files that
+would end up under the same new name refuse the whole batch.
 
 ## Cycling with a glob filter, and the target/glob argument-order trap
 
