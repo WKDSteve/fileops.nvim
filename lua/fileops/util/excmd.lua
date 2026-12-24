@@ -38,6 +38,9 @@ function M.with_path(cmd, path, opts)
   })
 end
 
+---@type string  Carries a folder to `:cd`; only set while that runs.
+local CD_VAR = "FILEOPS_NVIM_CD_DIR"
+
 ---@internal
 ---@param dir string
 ---@return string
@@ -48,32 +51,22 @@ end
 ---Change into exactly `dir`: `cmd` is "cd", "tcd" or "lcd". Raises when that
 ---is not where it ended up.
 ---
----These commands expand `$NAME` themselves, after `magic.file` and whatever the
----escaping (`\\$` is looked up with its backslash): in a folder really called
----`$NAME` they went to the one the variable spells. So while the command runs,
----each variable named in `dir` stands for its own name. `DirChanged` handlers
----see it that way, too: Neovim expands once more after `DirChangedPre`, so
----there is no earlier moment to put the value back. Going there with
----`uv.chdir` and then `:lcd .` is no way out either: the other windows would
----lose their directory.
+---These commands expand `$NAME` themselves, whatever `magic.file` says and
+---whatever the escaping: in a folder really called `$NAME` they went to the one
+---the variable spells. They do it once, though, and leave the result alone. So
+---such a folder is handed over as the value of a variable of our own, which
+---exists for that one command. (`uv.chdir` and then `:lcd .` is no way out: the
+---other windows would lose their directory.)
 ---@param cmd "cd"|"tcd"|"lcd"
 ---@param dir string  Absolute path of an existing folder.
 function M.cd(cmd, dir)
-  local saved = {} ---@type table<string, { ref: string, value: string|nil }>
-  for _, pattern in ipairs({ "(%$([%w_]+))", "(%${([%w_]+)})" }) do
-    for ref, name in dir:gmatch(pattern) do
-      if not saved[name] then
-        saved[name] = { ref = ref, value = (vim.uv or vim.loop).os_getenv(name) }
-        vim.env[name] = ref
-      end
-    end
+  local literal = dir:find("$", 1, true) ~= nil
+  if literal then
+    vim.env[CD_VAR] = dir
   end
-  local ok, err = pcall(M.with_path, cmd, dir)
-  for name, was in pairs(saved) do
-    -- unless a DirChanged handler (direnv and the like) gave it a new one
-    if vim.env[name] == was.ref then
-      vim.env[name] = was.value
-    end
+  local ok, err = pcall(M.with_path, cmd, literal and ("$" .. CD_VAR) or dir)
+  if literal then
+    vim.env[CD_VAR] = nil
   end
   if not ok then
     error(err, 0)

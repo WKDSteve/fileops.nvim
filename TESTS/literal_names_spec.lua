@@ -298,10 +298,11 @@ local function spec(H)
     local base = vim.fs.normalize(dir, { expand_env = false })
     local target = base .. "/" .. lit
 
-    local events = {}
+    local events, seen = {}, nil
     vim.api.nvim_create_autocmd("DirChanged", {
       callback = function()
         events[#events + 1] = vim.v.event.scope .. " " .. vim.v.event.cwd
+        seen = vim.env[VAR]
       end,
     })
     local scope_of = { cd = "global", tcd = "tabpage", lcd = "window" }
@@ -320,7 +321,7 @@ local function spec(H)
         scope_of[cmd] .. " " .. target,
         cmd .. ": …with the scope and the folder"
       )
-      eq(vim.env[VAR], "val", cmd .. ": the variable has its value afterwards")
+      eq(seen, "val", cmd .. ": …and the handler sees the variable as it is")
       if cmd ~= "cd" then
         vim.cmd(cmd == "tcd" and "tabprevious" or "wincmd p")
         eq(cwd(), base .. "/home", cmd .. ": the others keep their directory")
@@ -330,22 +331,35 @@ local function spec(H)
       vim.cmd(cmd == "tcd" and "tabclose" or "close")
     end
 
-    -- a variable that is not set stays unset, one set by a DirChanged handler keeps that value
-    vim.env[VAR] = nil
-    open(dir .. "/" .. lit .. "/f.md")
-    ok((ops.cd_here({ refresh = false })), "cd: with the variable not set")
-    eq(vim.env[VAR], nil, "cd: …it still is not")
-    vim.env[VAR] = "val"
-    vim.cmd("cd " .. fn.fnameescape(dir .. "/home"))
-    vim.api.nvim_create_autocmd("DirChanged", {
-      once = true,
-      callback = function()
-        vim.env[VAR] = "direnv"
-      end,
-    })
-    ok((ops.cd_here({ refresh = false })), "cd: with a handler that sets the variable")
-    eq(vim.env[VAR], "direnv", "cd: …whose value stays")
-    vim.env[VAR] = "val"
+    -- blanks and several variables on the way; a DirChanged handler that throws
+    vim.env[VAR2] = "val2"
+    local deep = ("%s/a b $%s/$%s %% $%s"):format(dir, VAR, VAR2, VAR)
+    H.write_file(deep .. "/f.md", "literal")
+    for _, cmd in ipairs({ "cd", "tcd", "lcd" }) do
+      for _, throws in ipairs({ false, true }) do
+        vim.cmd("cd " .. fn.fnameescape(dir .. "/home"))
+        vim.cmd(cmd == "tcd" and "tabnew" or "new")
+        open(deep .. "/f.md")
+        local handler = throws
+          and vim.api.nvim_create_autocmd("DirChanged", {
+            callback = function()
+              error("handler failed")
+            end,
+          })
+        local label = cmd .. (throws and ", a handler throws" or ", blanks and two variables")
+        local done, msg = ops.cd_here({ scope = cmd, refresh = false })
+        if handler then
+          vim.api.nvim_del_autocmd(handler)
+          ok(done or tostring(msg):find("handler failed", 1, true), label .. ": " .. tostring(msg))
+        else
+          ok(done, label .. ": " .. tostring(msg))
+        end
+        eq(cwd(), vim.fs.normalize(deep, { expand_env = false }), label .. ": that folder")
+        eq(vim.env.FILEOPS_NVIM_CD_DIR, nil, label .. ": the helper variable is gone")
+        eq(vim.env[VAR] .. vim.env[VAR2], "valval2", label .. ": the others are untouched")
+        vim.cmd(cmd == "tcd" and "tabclose" or "close")
+      end
+    end
 
     -- the other spelling
     H.write_file(dir .. "/${" .. VAR .. "}/f.md", "literal")
