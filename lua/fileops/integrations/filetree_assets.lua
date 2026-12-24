@@ -25,6 +25,10 @@ local M = {}
 
 local uv = vim.uv or vim.loop
 
+---How long the assets question takes no answer after it opens (ui.kit's `hotkey_grace_ms`: the letter
+---and digit keys, with a current lib.nvim also <CR> and a click).
+local HOTKEY_GRACE_MS = 500
+
 ---@internal
 ---filetree.nvim's refs engine, or nil when the plugin isn't installed, not
 ---yet loaded, or too old to have the `outgoing_assets` API this integration
@@ -186,6 +190,8 @@ function M.confirm(path, cb)
       return cb(deletable)
     end
 
+    -- It opens when the reference search is done, under hands that may be typing
+    -- for the editor: neither a <CR> nor a quickly typed `d` may delete anything.
     require("ui.kit").confirm({
       question = string.format(
         "[fileops] Also delete %d orphaned asset(s)? %s",
@@ -193,6 +199,8 @@ function M.confirm(path, cb)
         table.concat(basenames(deletable), ", ")
       ),
       choices = { "Delete assets", "Keep assets" },
+      default = "Keep assets",
+      hotkey_grace_ms = HOTKEY_GRACE_MS,
       on_answer = function(choice)
         cb(choice == "Delete assets" and deletable or nil)
       end,

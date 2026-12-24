@@ -462,6 +462,37 @@ local function spec(H)
     cleanup_stubs()
   end
 
+  -- the question comes when the search is done, under hands that may be typing:
+  -- neither a quickly typed hotkey nor a plain <CR> may delete. Asked by the real
+  -- dialog, so without a test hook that answers it in front.
+  do
+    local hook = require("lib.nvim.ui.kit.hook")
+    local previous = hook.get()
+    hook.set(nil)
+    package.loaded["ui.kit"] = nil
+    local dialog = require("lib.nvim.ui.kit.confirm")
+
+    local victim, paths = fixture({ "typed.png" })
+    engine("ask", candidates(paths))
+    vim.cmd("File delete")
+    local opened = dialog.is_open()
+    vim.api.nvim_feedkeys("d", "xt", false)
+    local open_after_hotkey = dialog.is_open()
+    -- past the grace time, so that <CR> answers with every version of the kit
+    vim.wait(700)
+    vim.api.nvim_feedkeys(vim.keycode("<CR>"), "xt", false)
+    local open_after_enter = dialog.is_open()
+    dialog.close()
+    hook.set(previous)
+
+    ok(opened, "typed ahead: the question was asked")
+    ok(open_after_hotkey, "typed ahead: a hotkey right as it appears does not answer")
+    ok(not open_after_enter, "typed ahead: <CR> answers once the question has been up a moment")
+    eq(vim.fn.filereadable(victim), 0, "typed ahead: the note is deleted")
+    eq(vim.fn.filereadable(paths[1]), 1, "typed ahead: a plain <CR> keeps the asset")
+    cleanup_stubs()
+  end
+
   -- each asset is looked at right before its own delete: one changes while the
   -- note goes to the trash, one while the asset before it does
   do
