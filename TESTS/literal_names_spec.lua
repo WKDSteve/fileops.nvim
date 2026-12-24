@@ -3,6 +3,7 @@
 -- the user types is expanded, exactly once.
 
 local VAR = "FILEOPS_SPEC_LITERAL"
+local VAR2 = "FILEOPS_SPEC_LITERAL2"
 
 local function spec(H)
   local eq, ok = H.eq, H.ok
@@ -77,6 +78,172 @@ local function spec(H)
       eq(asked.case_insensitive, false, "bulk: case folding is probed on the renamed file")
     end
   end
+
+  -- ── save under: the picked folder is a real one ──────────────────────────
+  do
+    local sp = require("fileops.features.save_prompt")
+    local dir = H.tmpdir()
+    for _, d in ipairs({ lit, "val", lit .. "/" .. lit, lit .. "/val" }) do
+      fn.mkdir(dir .. d, "p")
+    end
+    vim.env[VAR2] = dir .. "val"
+    -- not nvim_set_current_dir, which expands
+    assert((vim.uv or vim.loop).chdir(dir .. lit))
+
+    local inputs, pick, default
+    sp._kit = {
+      input = function(o)
+        default = o.default
+        local answer = table.remove(inputs, 1)
+        o.on_submit(type(answer) == "function" and answer(o.default) or answer)
+      end,
+      select = function(o)
+        for _, item in ipairs(o.items) do
+          if o.format_item(item):find(pick, 1, true) == 1 then
+            return o.on_select(item)
+          end
+        end
+      end,
+      confirm = function(o)
+        o.on_answer("Cancel")
+      end,
+    }
+    sp._list_dirs = function(root, cb)
+      cb({ root .. "/" .. lit })
+    end
+    ---@param text string
+    ---@param folder string  Start of the label to pick.
+    ---@param ... string|function  The answers of the inputs.
+    local function save(text, folder, ...)
+      inputs, pick = { ... }, folder
+      vim.cmd("enew")
+      vim.api.nvim_buf_set_lines(0, 0, -1, false, { text })
+      local saved
+      H.notifications(function()
+        sp.run(0, function(s)
+          saved = s
+        end)
+      end)
+      vim.bo.modified = false
+      return saved
+    end
+
+    eq(save("one", "./", "a.md"), true, "save: into the cwd")
+    eq(read(dir .. lit .. "/a.md"), "one\n", "save: …the one that is called $NAME")
+    eq(read(dir .. "val/a.md"), nil, "save: …and not the one the variable spells")
+
+    eq(save("two", lit .. "/", "b.md"), true, "save: into a listed folder")
+    eq(read(dir .. lit .. "/" .. lit .. "/b.md"), "two\n", "save: …called $NAME")
+    eq(read(dir .. lit .. "/val/b.md"), nil, "save: …and not its namesake")
+
+    local function accept(prefilled)
+      return prefilled
+    end
+    eq(save("three", "Enter path", "c.md", accept), true, "save: the prefilled path as it stands")
+    eq(
+      read(dir .. lit .. "/c.md"),
+      "three\n",
+      "save: …is the folder it shows: " .. tostring(default)
+    )
+    eq(read(dir .. "val/c.md"), nil, "save: …only that")
+
+    -- the same with a file open further up: the cwd is the deeper of the two known folders
+    local ops = require("fileops.ops.file")
+    H.write_file(dir .. "up.md", "up")
+    open(dir .. "up.md")
+    eq(ops.resolve(dir .. lit .. "/x.md"), dir .. lit .. "/x.md", "save: the cwd counts as well")
+
+    -- what is typed is expanded
+    eq(save("four", "./", lit .. ".md"), true, "save: a typed $NAME as the file name")
+    eq(read(dir .. lit .. "/val.md"), "four\n", "save: …is expanded, in the real folder")
+    eq(save("five", "", "$" .. VAR2 .. "/d.md"), true, "save: a typed path starting with $NAME")
+    eq(read(dir .. "val/d.md"), "five\n", "save: …is expanded")
+    sp._kit, sp._list_dirs = nil, nil
+  end
+
+  -- ── typed paths are expanded, and exactly once ───────────────────────────
+  do
+    local dir = H.tmpdir()
+    assert((vim.uv or vim.loop).chdir(dir))
+    fn.mkdir(dir .. lit, "p")
+    fn.mkdir(dir .. "val", "p")
+    H.write_file(dir .. "src.txt", "src")
+    require("fileops.bindings.usrcmds").register()
+    -- the value holds a $NAME itself: once expanded it is a real folder's name
+    vim.env[VAR2] = dir .. lit
+    local typed = "$" .. VAR2 .. "/"
+    ---@param cmd string
+    ---@param into string
+    ---@param msg string
+    local function lands(cmd, into, msg)
+      if vim.api.nvim_buf_get_name(0) ~= dir .. "src.txt" then
+        open(dir .. "src.txt")
+      end
+      H.notifications(function()
+        vim.cmd("File " .. cmd)
+      end)
+      ok(read(dir .. into) ~= nil, msg .. ": " .. cmd)
+      vim.bo.modified = false
+    end
+    lands("touch " .. typed .. "t.txt", lit .. "/t.txt", "once")
+    lands("writeto " .. typed .. "w.txt", lit .. "/w.txt", "once")
+    lands("saveas " .. typed .. "s.txt", lit .. "/s.txt", "once")
+    lands("write " .. typed .. "n.txt", lit .. "/n.txt", "once")
+    H.write_file(dir .. "src.txt", "src")
+    lands("copy " .. typed .. "c1.txt", lit .. "/c1.txt", "once")
+    lands("copy % " .. typed .. "c2.txt", lit .. "/c2.txt", "once, after %")
+    lands("duplicate % " .. typed .. "d.txt", lit .. "/d.txt", "once, after %")
+    lands("move % " .. typed .. "m.txt", lit .. "/m.txt", "once, after %")
+    H.write_file(dir .. "src.txt", "src")
+    lands("rename % " .. typed .. "r.txt", lit .. "/r.txt", "once, after %")
+    eq(#fn.readdir(dir .. "val"), 0, "nothing landed where a second expansion leads")
+
+    H.write_file(dir .. "src.txt", "src")
+    lands("copy $" .. VAR .. "/typed.txt", "val/typed.txt", "a typed $NAME is still expanded")
+    lands("touch $" .. VAR .. "/typed2.txt", "val/typed2.txt", "a typed $NAME is still expanded")
+
+    -- ~ in an argument that goes to no op of ops/file.lua
+    local asked
+    local restore = H.stub("lib.nvim.cross.fs.lock", {
+      report = function(path)
+        asked = path
+      end,
+    })
+    vim.cmd("File lockinfo ~/x.txt")
+    restore()
+    ok(asked and asked:sub(1, 1) ~= "~", "lockinfo expands ~: " .. tostring(asked))
+
+    -- completion spells out the current file's folder: that is a real one
+    H.write_file(dir .. lit .. "/sibling.txt", "literal")
+    H.write_file(dir .. "val/stranger.txt", "other")
+    open(dir .. lit .. "/sibling.txt")
+    local complete =
+      require("lib.nvim.bindings.usercmd.composer.argtypes").get("FILEOPS_PATH").complete
+    eq(#complete("strang"), 0, "completion lists the file's folder, not the one it spells")
+    local offered = complete("sib")[1]
+    ok(offered ~= nil, "…and what is in it")
+    H.notifications(function()
+      vim.cmd("File copy " .. (offered or "x") .. ".bak")
+    end)
+    eq(read(dir .. lit .. "/sibling.txt.bak"), "literal", "a completed path stays in that folder")
+    eq(read(dir .. "val/sibling.txt.bak"), nil, "…and does not go to the other")
+
+    -- the rename prompt is filled with the file's name: sent back as it is, it is that name
+    H.write_file(dir .. lit .. ".md", "literal")
+    open(dir .. lit .. ".md")
+    restore = H.stub("ui.kit", {
+      input = function(o)
+        o.on_submit(o.default)
+      end,
+      confirm = function() end,
+    })
+    H.notifications(function()
+      vim.cmd("File rename")
+    end)
+    restore()
+    eq(read(dir .. lit .. ".md"), "literal", "an unchanged rename prompt renames nothing")
+    eq(read(dir .. "val.md"), nil, "…and makes no val.md")
+  end
 end
 
 return function(H)
@@ -84,6 +251,7 @@ return function(H)
   local done, err = pcall(H.run_preserved, spec);
   (vim.uv or vim.loop).chdir(cwd)
   vim.env[VAR] = nil
+  vim.env[VAR2] = nil
   if not done then
     error(err, 0)
   end
