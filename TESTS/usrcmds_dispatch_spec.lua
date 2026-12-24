@@ -1041,10 +1041,11 @@ local function spec(H)
       "…and drops it once the lead cannot be '%' any more"
     )
 
-    -- Validation: FILEOPS_PATH expands `~`, the others pass their token through.
+    -- Validation: every type passes its token through. The op expands it, once
+    -- (see literal_names_spec.lua).
     local vok, value = path_type.validate("~")
     ok(vok, "FILEOPS_PATH accepts '~'")
-    ok(tostring(value):find("~", 1, true) == nil, "…and expands it: " .. tostring(value))
+    eq(value, "~", "…and leaves the expansion to the op")
     local dok, dvalue = first_slot.validate("%")
     ok(dok, "FILEOPS_DEST_FIRST accepts '%'")
     eq(dvalue, "%", "…unchanged, so resolve_dest can recognize the scope token")
