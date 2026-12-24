@@ -113,7 +113,7 @@ local CYCLE_TARGET_MAP = {
 
 ---@internal
 ---Names in `dir` (bare, not full paths) that start with `prefix`, read
----straight off the filesystem via `vim.fs.dir` -- never through a glob, so a
+---straight off the filesystem via `util/entries.lua` -- never through a glob, so a
 ---directory name or `prefix` itself containing a glob metacharacter (`[`,
 ---`]`, `*`, `?`, `{`, `}`) is just a literal to compare against, not pattern
 ---syntax that fails to match or matches the wrong thing (XP-01: `getcompletion`
@@ -127,12 +127,8 @@ local CYCLE_TARGET_MAP = {
 ---@return string[] names  Sorted, bare entry names (files and directories).
 local function scandir_prefix(dir, prefix)
   local out = {}
-  local ok, iter = pcall(vim.fs.dir, dir)
-  if not ok then
-    return out
-  end
   local show_hidden = prefix:sub(1, 1) == "."
-  for name in iter do
+  for name in require("fileops.util.entries")(dir) do
     local hidden = name:sub(1, 1) == "."
     if (show_hidden or not hidden) and name:sub(1, #prefix) == prefix then
       out[#out + 1] = name
@@ -163,7 +159,7 @@ end
 ---The buffer's directory is resolved before it is used as the completion
 ---base. A Windows 8.3 short name (`C:\Users\RUNNER~1\…`, the alias a user
 ---name longer than eight characters gets) is a perfectly real path and
----`vim.fs.dir` reads it fine either way; `fs_realpath` here is only about
+---scanning it works fine either way; `fs_realpath` here is only about
 ---returning candidates spelled the way the filesystem itself spells them,
 ---which is friendlier to read back than the short alias. A no-op everywhere
 ---else, 8.3 aliases included, once the user name is short enough not to get
@@ -223,10 +219,12 @@ composer.register_type("FILEOPS_DEST_FIRST", {
   end,
 })
 
+-- Passed on as typed: the op expands `~` and `$VAR`. Expanded here as well, a
+-- `$NAME` that is part of what the first expansion returned became another path.
 composer.register_type("FILEOPS_PATH", {
   desc = "Path of a file (completion starts in this file's folder)",
   validate = function(raw)
-    return true, require("lib.nvim.cross.fs.expand_path")(raw), nil
+    return true, raw, nil
   end,
   complete = complete_from_bufdir,
 })
@@ -514,9 +512,16 @@ local function transfer_command(label, op, session_compat, prompt_default)
     if dest then
       run_with_overwrite_confirm(op, dest, opts)
     else
+      local default = prompt_default and prompt_default() or nil
       prompt_dest(label, function(d)
+        -- The file's own name, sent back unchanged, is that name and nothing
+        -- typed: a `$NAME` in it is no variable.
+        if d == default and d == cur_filename() then
+          d = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ":p")
+          opts.literal = true
+        end
         run_with_overwrite_confirm(op, d, opts)
-      end, prompt_default and prompt_default() or nil)
+      end, default)
     end
   end
 end
@@ -620,7 +625,7 @@ local HANDLERS = {
         print(msg)
       end
       report(ok_, msg)
-    end, ctx.fargs[1])
+    end, ctx.fargs[1] and require("lib.nvim.cross.fs.expand_path")(ctx.fargs[1]))
   end,
   bulk_rename = function(ctx)
     if not ctx.fargs[1] then

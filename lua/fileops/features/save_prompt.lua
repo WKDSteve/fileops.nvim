@@ -100,7 +100,7 @@ end
 ---@internal
 ---Write `bufnr` to `dest` and report it.
 ---@param bufnr integer
----@param dest string
+---@param dest string  Absolute and resolved: used as it is.
 ---@param bang boolean
 ---@param finish fun(saved: boolean)
 local function write(bufnr, dest, bang, finish)
@@ -110,7 +110,7 @@ local function write(bufnr, dest, bang, finish)
   local file = require("fileops.ops.file")
   local ok, msg
   local called, err = pcall(api.nvim_buf_call, bufnr, function()
-    ok, msg = file.save_as(dest, { bang = bang, refresh_explorers = true })
+    ok, msg = file.save_as(dest, { bang = bang, refresh_explorers = true, literal = true })
   end)
   if not called then
     ok, msg = false, "saveas failed: " .. tostring(err)
@@ -121,16 +121,21 @@ end
 
 ---@internal
 ---Write `bufnr` to `dest`, asking first when `dest` exists already.
+---
+---`dest` is resolved by whoever knows which part of it was typed: the folder
+---picked from the list is a real one, and a `$NAME` in it is no variable.
 ---@param bufnr integer
----@param dest string
+---@param dest string|nil  Absolute and resolved.
 ---@param finish fun(saved: boolean)
 local function save_to(bufnr, dest, finish)
-  local abs = vim.fn.fnamemodify(require("lib.nvim.cross.fs.expand_path")(dest) or dest, ":p")
-  if not uv.fs_stat(abs) then
+  if not dest then
+    return finish(false)
+  end
+  if not uv.fs_stat(dest) then
     return write(bufnr, dest, false, finish)
   end
   kit().confirm({
-    question = ("%s exists already. Overwrite it?"):format(vim.fn.fnamemodify(abs, ":~:.")),
+    question = ("%s exists already. Overwrite it?"):format(vim.fn.fnamemodify(dest, ":~:.")),
     choices = { "Cancel", "Overwrite" },
     default = "Cancel",
     on_answer = function(choice)
@@ -156,7 +161,7 @@ local function ask_path(bufnr, default, finish)
       if type(path) ~= "string" or vim.trim(path) == "" then
         return finish(false)
       end
-      save_to(bufnr, vim.trim(path), finish)
+      save_to(bufnr, require("fileops.ops.file").resolve(vim.trim(path)), finish)
     end,
     on_cancel = function()
       finish(false)
@@ -199,7 +204,7 @@ local function pick_folder(bufnr, name, finish)
       end,
       on_select = function(item)
         if item.kind == "dir" then
-          save_to(bufnr, item.path .. "/" .. name, finish)
+          save_to(bufnr, require("fileops.ops.file").resolve_in(item.path, name), finish)
         elseif item.kind == "manual" then
           ask_path(bufnr, cwd .. "/" .. name, finish)
         else
@@ -248,7 +253,7 @@ function M.run(bufnr, on_done)
         return finish(false)
       end
       if has_location(name) then
-        save_to(bufnr, name, finish)
+        save_to(bufnr, require("fileops.ops.file").resolve(name), finish)
       else
         pick_folder(bufnr, name, finish)
       end

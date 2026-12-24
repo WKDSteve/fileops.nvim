@@ -50,6 +50,49 @@ local function is_absolute(p)
 end
 
 ---@internal
+---Expand a typed name that goes into a folder already known: `$VAR` in it, but
+---no leading `~` or `$ROOT`, which only mean something at the start of a path.
+---@param name string
+---@return string
+local function expand_name(name)
+  return (expand_path("./" .. name):sub(3))
+end
+
+---@internal
+---Split `raw` when it starts, letter for letter, with the folder of the current
+---file or the cwd. That is what completion offers and the "Save as (path)"
+---prompt is filled with: the folder is a real one, and a `$NAME` in it is no
+---variable. Only what follows it was typed. The deeper of two matches counts.
+---@param raw string
+---@return string|nil folder  With its trailing separator.
+---@return string|nil rest
+local function in_known_folder(raw)
+  local file_dir = fn.fnamemodify(api.nvim_buf_get_name(0), ":p:h")
+  local len = 0
+  for _, dir in ipairs({ file_dir, uv.fs_realpath(file_dir) or file_dir, fn.getcwd() }) do
+    if #dir > len and raw:sub(1, #dir) == dir and raw:sub(#dir + 1, #dir + 1):match("[/\\]") then
+      len = #dir
+    end
+  end
+  if len == 0 then
+    return nil, nil
+  end
+  return raw:sub(1, len + 1), raw:sub(len + 2)
+end
+
+---@internal
+---On Windows, the separator Neovim itself writes into a buffer name: `\`,
+---unless 'shellslash' tells it otherwise.
+---@param abs string
+---@return string
+local function unify(abs)
+  if fn.has("win32") == 1 then
+    return (abs:gsub("[\\/]", vim.o.shellslash and "/" or "\\"))
+  end
+  return abs
+end
+
+---@internal
 ---Expand and validate a user-supplied path.
 ---
 ---`base` anchors *relative* input. Ops that act on the current buffer's file
@@ -83,6 +126,11 @@ end
 ---
 ---Only on Windows: a backslash is an ordinary character in a POSIX file name,
 ---so rewriting one there would corrupt the path rather than respell it.
+---
+---Called exactly once per typed path: what comes out is a real path, and a
+---`$NAME` left in it is part of a name. The callers that have to look at the
+---result first (`features/save_prompt.lua`) call it themselves and hand the
+---result on with `opts.literal`.
 ---@param raw string
 ---@param base? string  Directory to resolve relative input against.
 ---@return string|nil abs  Absolute path, or nil on error.
@@ -90,7 +138,8 @@ local function resolve_path(raw, base)
   if type(raw) ~= "string" or raw == "" then
     return nil
   end
-  local exp = expand_path(raw)
+  local folder, rest = in_known_folder(raw)
+  local exp = folder and (folder .. expand_name(rest)) or expand_path(raw)
   if type(exp) ~= "string" or exp == "" then
     return nil
   end
@@ -101,12 +150,34 @@ local function resolve_path(raw, base)
   if abs == "" then
     return nil
   end
-  if fn.has("win32") == 1 then
-    -- The separator Neovim itself writes into a buffer name: `\`, unless
-    -- 'shellslash' tells it otherwise.
-    abs = (abs:gsub("[\\/]", vim.o.shellslash and "/" or "\\"))
+  return unify(abs)
+end
+
+---The absolute path a typed one stands for (`~`, `$VAR`, relative to `base` or
+---the cwd), or nil. Hand it to an op of this module with `literal = true`.
+M.resolve = resolve_path
+
+---The absolute path of the typed file name `name` in the existing folder `dir`:
+---`$VAR` is expanded in the name, never in the folder.
+---@param dir string
+---@param name string
+---@return string
+function M.resolve_in(dir, name)
+  return unify(fn.fnamemodify(dir .. "/" .. expand_name(name), ":p"))
+end
+
+---@internal
+---The absolute destination of an op: `path` itself when the caller says it is
+---resolved already, else what the user typed.
+---@param path string
+---@param opts { literal?: boolean }
+---@param base? string
+---@return string|nil
+local function destination(path, opts, base)
+  if opts.literal and type(path) == "string" and path ~= "" then
+    return path
   end
-  return abs
+  return resolve_path(path, base)
 end
 
 ---@internal
@@ -248,12 +319,12 @@ end
 ---Set the current buffer's file name (creates parent dirs if needed).
 ---Does NOT write the buffer to disk.
 ---@param path string  Destination path (may be relative or use ~).
----@param opts? { write?: boolean, bang?: boolean, refresh_explorers?: boolean }
+---@param opts? { literal?: boolean, write?: boolean, bang?: boolean, refresh_explorers?: boolean }
 ---@return boolean ok
 ---@return string|nil msg
 function M.edit_new(path, opts)
   opts = opts or {}
-  local abs = resolve_path(path)
+  local abs = destination(path, opts)
   if not abs then
     return false, "invalid path: " .. tostring(path)
   end
@@ -292,12 +363,12 @@ end
 ---Save a copy of the current buffer under a new path (like `:saveas`).
 ---Creates parent directories automatically.
 ---@param path string
----@param opts? { bang?: boolean, refresh_explorers?: boolean }
+---@param opts? { literal?: boolean, bang?: boolean, refresh_explorers?: boolean }
 ---@return boolean ok
 ---@return string|nil msg
 function M.save_as(path, opts)
   opts = opts or {}
-  local abs = resolve_path(path)
+  local abs = destination(path, opts)
   if not abs then
     return false, "invalid path: " .. tostring(path)
   end
@@ -318,12 +389,12 @@ end
 ---Write a copy of the current buffer to `path` without changing buffer name.
 ---Creates parent directories automatically.
 ---@param path string
----@param opts? { bang?: boolean, refresh_explorers?: boolean }
+---@param opts? { literal?: boolean, bang?: boolean, refresh_explorers?: boolean }
 ---@return boolean ok
 ---@return string|nil msg
 function M.write_to(path, opts)
   opts = opts or {}
-  local abs = resolve_path(path)
+  local abs = destination(path, opts)
   if not abs then
     return false, "invalid path: " .. tostring(path)
   end
@@ -367,11 +438,12 @@ end
 ---directories). Real `touch` semantics: an existing file is left untouched,
 ---never truncated. Does not require or open a buffer.
 ---@param path string  Destination path (may be relative or use ~).
----@param opts? { refresh_explorers?: boolean }
+---@param opts? { literal?: boolean, refresh_explorers?: boolean }
 ---@return boolean ok
 ---@return string|nil msg
 function M.touch(path, opts)
-  local abs = resolve_path(path)
+  opts = opts or {}
+  local abs = destination(path, opts)
   if not abs then
     return false, "invalid path: " .. tostring(path)
   end
@@ -427,7 +499,7 @@ end
 ---`rename` resets signs/diagnostics via a fresh `:edit`, `move` leaves the
 ---buffer's content/undo history untouched.
 ---@param new_path string  New path (may be relative or use ~).
----@param opts? { bang?: boolean, reload?: boolean, action?: string, git_aware?: boolean, git_warn_only?: boolean, git_cmd?: string, session_compat?: boolean, retry?: FileOps.RetryConfig }
+---@param opts? { literal?: boolean, bang?: boolean, reload?: boolean, action?: string, git_aware?: boolean, git_warn_only?: boolean, git_cmd?: string, session_compat?: boolean, retry?: FileOps.RetryConfig }
 ---@return boolean ok
 ---@return string|nil msg
 local function move_or_rename(new_path, opts)
@@ -449,7 +521,7 @@ local function move_or_rename(new_path, opts)
     return false, "source file does not exist or is not readable: " .. old
   end
 
-  local abs = resolve_path(new_path, fn.fnamemodify(old, ":p:h"))
+  local abs = destination(new_path, opts, fn.fnamemodify(old, ":p:h"))
   if not abs then
     return false, "invalid destination: " .. tostring(new_path)
   end
@@ -543,7 +615,7 @@ end
 ---Rename the file of the current buffer on disk and update the buffer name.
 ---Reloads the buffer from disk afterwards (resets signs/diagnostics).
 ---@param new_path string  New path (may be relative or use ~).
----@param opts? { bang?: boolean, refresh_explorers?: boolean, git_aware?: boolean, git_warn_only?: boolean, git_cmd?: string, session_compat?: boolean, retry?: FileOps.RetryConfig }
+---@param opts? { literal?: boolean, bang?: boolean, refresh_explorers?: boolean, git_aware?: boolean, git_warn_only?: boolean, git_cmd?: string, session_compat?: boolean, retry?: FileOps.RetryConfig }
 ---@return boolean ok
 ---@return string|nil msg
 function M.rename(new_path, opts)
@@ -558,6 +630,7 @@ function M.rename(new_path, opts)
     git_cmd = opts.git_cmd,
     session_compat = opts.session_compat,
     retry = opts.retry,
+    literal = opts.literal,
   })
 end
 
@@ -566,7 +639,7 @@ end
 ---NOT reloaded from disk afterwards — its content and undo history stay
 ---exactly as they were, only the on-disk location and buffer name change.
 ---@param new_path string  New path (may be relative or use ~).
----@param opts? { bang?: boolean, refresh_explorers?: boolean, git_aware?: boolean, git_warn_only?: boolean, git_cmd?: string, session_compat?: boolean, retry?: FileOps.RetryConfig }
+---@param opts? { literal?: boolean, bang?: boolean, refresh_explorers?: boolean, git_aware?: boolean, git_warn_only?: boolean, git_cmd?: string, session_compat?: boolean, retry?: FileOps.RetryConfig }
 ---@return boolean ok
 ---@return string|nil msg
 function M.move(new_path, opts)
@@ -581,6 +654,7 @@ function M.move(new_path, opts)
     git_cmd = opts.git_cmd,
     session_compat = opts.session_compat,
     retry = opts.retry,
+    literal = opts.literal,
   })
 end
 
@@ -618,7 +692,7 @@ end
 ---the new file just isn't tracked yet); `opts.git_aware` only adds a note
 ---to the returned message so the caller can warn if it wants to.
 ---@param new_path string
----@param opts? { bang?: boolean, open?: boolean, verb?: string, refresh_explorers?: boolean, git_aware?: boolean, git_cmd?: string, retry?: FileOps.RetryConfig }
+---@param opts? { literal?: boolean, bang?: boolean, open?: boolean, verb?: string, refresh_explorers?: boolean, git_aware?: boolean, git_cmd?: string, retry?: FileOps.RetryConfig }
 ---@return boolean ok
 ---@return string|nil msg
 function M.duplicate(new_path, opts)
@@ -640,7 +714,7 @@ function M.duplicate(new_path, opts)
     return false, "source file does not exist: " .. src
   end
 
-  local abs = resolve_path(new_path, fn.fnamemodify(src, ":p:h"))
+  local abs = destination(new_path, opts, fn.fnamemodify(src, ":p:h"))
   if not abs then
     return false, "invalid destination: " .. tostring(new_path)
   end
@@ -687,7 +761,7 @@ end
 ---Silent counterpart to `M.duplicate` — same validation and libuv copy, just
 ---`opts.open` forced off.
 ---@param new_path string
----@param opts? { bang?: boolean, refresh_explorers?: boolean, git_aware?: boolean, git_cmd?: string, retry?: FileOps.RetryConfig }
+---@param opts? { literal?: boolean, bang?: boolean, refresh_explorers?: boolean, git_aware?: boolean, git_cmd?: string, retry?: FileOps.RetryConfig }
 ---@return boolean ok
 ---@return string|nil msg
 function M.copy(new_path, opts)
@@ -700,6 +774,7 @@ function M.copy(new_path, opts)
     git_aware = opts.git_aware,
     git_cmd = opts.git_cmd,
     retry = opts.retry,
+    literal = opts.literal,
   })
 end
 

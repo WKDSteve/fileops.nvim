@@ -10,6 +10,9 @@
 Every `{path}`/`{dest}` argument below is itself optional: omit it and the
 command opens a `ui.kit.input` prompt instead of erroring. Cancelling the
 prompt (`<Esc>` or an empty answer) is a silent no-op.
+`~` and `$VAR` in what you type are expanded, once. A folder that is really
+called `$NAME` stays that folder when completion, the folder list or a prefilled
+prompt supplied it.
 `:File rename` (no `{dest}`) pre-fills the prompt with the current file's
 name so you edit it in place instead of retyping it.
 
