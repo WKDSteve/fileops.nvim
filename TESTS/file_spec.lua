@@ -333,6 +333,55 @@ local function spec(H)
     ok(dgok, "git_aware git-rm delete succeeds: " .. tostring(dgmsg))
     ok(dgmsg:find("(git rm)", 1, true) ~= nil, "git-rm message notes git rm: " .. tostring(dgmsg))
     eq(vim.fn.filereadable(renamed_b), 0, "git rm: file removed from disk")
+
+    -- A git ended by a signal comes back as `code = 0`: what is on disk decides, not the code. The
+    -- stand-in does what `before` says in the place of mv/rm and kills itself.
+    if vim.fn.has("win32") == 0 then
+      local bin = H.tmpdir()
+      local function dying_git(before)
+        H.write_file(
+          bin .. "git",
+          ('#!/bin/sh\ncase "$1" in mv | rm)\n%s\nkill -9 $$ ;;\nesac\nexec "%s" "$@"\n'):format(
+            before,
+            vim.fn.exepath("git")
+          )
+        )
+        vim.uv.fs_chmod(bin .. "git", 493)
+        return { force = true, mode = "permanent", git_aware = true, git_cmd = bin .. "git" }
+      end
+      local one, two = gitdir .. "one.txt", gitdir .. "two.txt"
+      H.write_file(one, "one")
+      git_run("git", "add", "one.txt")
+
+      H.edit(one)
+      local kok, kmsg = file.rename(two, dying_git(":"))
+      ok(not kok, "a git mv killed before it moved is no rename: " .. tostring(kmsg))
+      ok(tostring(kmsg):find("signal 9", 1, true) ~= nil, "... and says why: " .. tostring(kmsg))
+      eq(
+        vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ":t"),
+        "one.txt",
+        "... and the buffer keeps the name of the file that is there"
+      )
+
+      kok, kmsg = file.rename(two, dying_git('/bin/mv "$4" "$5"'))
+      ok(kok, "a git mv killed after it moved is one: " .. tostring(kmsg))
+      eq(
+        vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ":t"),
+        "two.txt",
+        "... and the buffer follows the file"
+      )
+
+      git_run("git", "add", "two.txt")
+      kok, kmsg = file.delete_current(dying_git(":"))
+      ok(kok, "a git rm killed before it deleted: the plain delete takes over: " .. tostring(kmsg))
+      eq(vim.fn.filereadable(two), 0, "... and the file is gone, as told")
+
+      H.write_file(one, "one")
+      git_run("git", "add", "one.txt")
+      H.edit(one)
+      kok, kmsg = file.delete_current(dying_git('/bin/rm "$4"'))
+      ok(kok, "a git rm killed after it deleted is a delete: " .. tostring(kmsg))
+    end
   end
 
   -- session_compat: rename/move resave the active `:mksession` session

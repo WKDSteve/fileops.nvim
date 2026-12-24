@@ -32,6 +32,27 @@ function M.is_tracked(path, git_cmd)
   return lib_git.is_tracked(name, { dir = dir }, git_cmd or "git")
 end
 
+---Why a finished git did not do its job, nil when it did. A process a signal
+---ended (the OOM killer) is `code = 0, signal = N`, whatever it got done: then
+---the disk decides, because the caller goes on with the file that is there.
+---@param res vim.SystemCompleted
+---@param what string  the git command, for the message
+---@param old string  the path that must be gone afterwards
+---@param new? string  the path that must exist afterwards
+---@return string|nil
+local function failure(res, what, old, new)
+  if (res.signal or 0) ~= 0 then
+    if not vim.uv.fs_lstat(old) and (not new or vim.uv.fs_lstat(new)) then
+      return nil
+    end
+    return ("%s was ended by signal %d"):format(what, res.signal)
+  end
+  if res.code ~= 0 then
+    return res.stderr ~= "" and res.stderr or (what .. " failed")
+  end
+  return nil
+end
+
 ---Rename/move a tracked file via `git mv -f`.
 ---@param old string  Absolute source path.
 ---@param new string  Absolute destination path.
@@ -47,10 +68,8 @@ function M.mv(old, new, git_cmd)
   if not ok then
     return false, tostring(res)
   end
-  if res.code ~= 0 then
-    return false, (res.stderr ~= "" and res.stderr) or "git mv failed"
-  end
-  return true, nil
+  local err = failure(res, "git mv", old, new)
+  return err == nil, err
 end
 
 ---Delete a tracked file via `git rm -f` (removes from the index and the
@@ -68,10 +87,8 @@ function M.rm(path, git_cmd)
   if not ok then
     return false, tostring(res)
   end
-  if res.code ~= 0 then
-    return false, (res.stderr ~= "" and res.stderr) or "git rm failed"
-  end
-  return true, nil
+  local err = failure(res, "git rm", path)
+  return err == nil, err
 end
 
 -- ─── Async variants ─────────────────────────────────────────────────────────
