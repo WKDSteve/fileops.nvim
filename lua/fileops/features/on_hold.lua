@@ -135,6 +135,15 @@ local function to_lines(stdout)
 end
 
 ---@internal
+---Whether git answered in full. A git that a signal ended (the OOM killer) has `code` 0 and an output that stops
+---anywhere: the last line it got to would be shown as the old text of the line.
+---@param res vim.SystemCompleted
+---@return boolean
+local function answered(res)
+  return res.code == 0 and (res.signal or 0) == 0
+end
+
+---@internal
 ---Async: never blocks the UI thread, even on a slow filesystem (network
 ---share, WSL interop) or a large repo — `cb` runs on the next main-loop tick
 ---via `vim.schedule`, exactly like `util/git.lua`'s `is_tracked_async`.
@@ -151,7 +160,7 @@ local function in_git_repo_async(git_cmd, cwd, cb)
       { text = true, cwd = cwd },
       function(res)
         vim.schedule(function()
-          cb(res.code == 0)
+          cb(answered(res))
         end)
       end
     )
@@ -204,7 +213,7 @@ local function show_line_at(git_cmd, file, lnum, cwd, cb, sha)
       { text = true, cwd = cwd },
       function(blob_res)
         vim.schedule(function()
-          if blob_res.code ~= 0 then
+          if not answered(blob_res) then
             return cb(nil)
           end
           local blob = to_lines(blob_res.stdout)
@@ -254,7 +263,7 @@ local function get_previous_line_async(git_cmd, file, lnum, cwd, cb)
       { git_cmd, "blame", "-L", lnum .. "," .. lnum, "--porcelain", "--", file },
       { text = true, cwd = cwd },
       function(blame_res)
-        if blame_res.code ~= 0 then
+        if not answered(blame_res) then
           return vim.schedule(function()
             cb(nil)
           end)
