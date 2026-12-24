@@ -540,44 +540,29 @@ end
 
 ---@internal
 ---`git mv -f`, but only to a name that is free. git replaces what is there
----with `-f`, and what turned up since `refusal` looked would be gone. So the
----file gets the new name as a second one first (a hard link never replaces
----anything) and git finds the file itself there. Without hard links an empty
----file holds the name.
+---with `-f`, and what turned up since `refusal` looked would be gone. So an
+---empty file, made exclusively, holds the name before git starts, and git
+---replaces that one.
 ---@param old string
 ---@param abs string
 ---@param git_cmd string|nil
 ---@return boolean ok
 ---@return string|nil err  "EEXIST…" when the name is taken
 local function git_mv_new(old, abs, git_cmd)
-  local linked, err, code = uv.fs_link(old, abs)
-  if not linked and code ~= "EEXIST" then
-    local fd
-    fd, err, code = uv.fs_open(abs, "wx", 384) -- 0600
-    if fd then
-      uv.fs_close(fd)
-    end
-  end
-  local held = uv.fs_lstat(abs)
-  if code or not held then
+  local fd, err = uv.fs_open(abs, "wx", 384) -- 0600
+  if not fd then
     return false, err
   end
-  ---@param path string
-  ---@return boolean
-  local function is_held(path)
-    local st = uv.fs_lstat(path)
-    return st ~= nil and st.ino == held.ino and st.dev == held.dev
-  end
+  local held = uv.fs_fstat(fd)
+  uv.fs_close(fd)
 
   local ok, git_err = git.mv(old, abs, git_cmd)
   if ok then
-    -- A rename between two names of one file does nothing (POSIX).
-    if linked and is_held(abs) and is_held(old) then
-      uv.fs_unlink(old)
-    end
     return true, nil
   end
-  if is_held(abs) and (linked and is_held(old) or uv.fs_lstat(abs).size == 0) then
+  -- Free the name again, unless something else has it by now.
+  local now = uv.fs_lstat(abs)
+  if now and held and now.ino == held.ino and now.dev == held.dev and now.size == 0 then
     uv.fs_unlink(abs)
   end
   return false, git_err
@@ -764,16 +749,13 @@ end
 ---complete: copying straight into it empties it first, and libuv removes it
 ---when the copy fails half way (disk full, share gone) -- both files' worth of
 ---"overwrite" for nothing. With `ropts.excl` nothing is replaced, also not what
----turns up while the copy is made; a lib.nvim that is older cannot do that.
+---turns up while the copy is made; a lib.nvim that is older ignores it.
 ---@param src string
 ---@param dest string
 ---@param ropts table
 ---@return boolean ok
 ---@return string|nil err
 local function copy_over(src, dest, ropts)
-  if ropts.excl and fsops.has_excl then
-    return fsops.copy_file(src, dest, ropts)
-  end
   -- a link is written through, as before: what it points to is what is replaced
   local real = uv.fs_realpath(dest)
   if not real or real == uv.fs_realpath(src) then

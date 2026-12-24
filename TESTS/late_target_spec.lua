@@ -140,43 +140,42 @@ local function spec(H)
   local function tracked()
     return vim.trim(run("ls-files").stdout):gsub("%s+", " ")
   end
-  local function no_link()
-    return nil, "EPERM: operation not permitted", "EPERM"
-  end
-  for _, how in ipairs({ "hard link", "no hard links" }) do
-    with(uv, "fs_link", how == "hard link" and uv.fs_link or no_link, function()
-      repo()
-      stays("rename", "git mv, " .. how, aware)
-      eq((tracked()), "a.txt", "git mv, " .. how .. ": the index stays")
+  stays("rename", "git mv", aware)
+  eq((tracked()), "a.txt", "git mv: the index stays")
 
-      -- the name is taken before git starts, so nobody can make a file there
-      repo()
-      local second
-      with(git, "mv", nil, function(real)
-        git.mv = function(...)
-          second = select(3, uv.fs_open(dir .. "b.txt", "wx", 420))
-          return real(...)
-        end
-        local done, msg = file.rename("b.txt", aware)
-        ok(done, "git mv, " .. how .. ": done: " .. tostring(msg))
-      end)
-      eq(second, "EEXIST", "git mv, " .. how .. ": the name is taken while git runs")
-      eq(names(dir), "b.txt", "git mv, " .. how .. ": the old name is gone")
-      eq(content(dir .. "b.txt"), "mine", "git mv, " .. how .. ": the content")
-      eq((tracked()), "b.txt", "git mv, " .. how .. ": the index follows")
+  -- the name is taken before git starts, so nobody can make a file there
+  repo()
+  local second
+  with(git, "mv", nil, function(real)
+    git.mv = function(...)
+      second = select(3, uv.fs_open(dir .. "b.txt", "wx", 420))
+      return real(...)
+    end
+    local done, msg = file.rename("b.txt", aware)
+    ok(done, "git mv: done: " .. tostring(msg))
+  end)
+  eq(second, "EEXIST", "git mv: the name is taken while git runs")
+  eq(names(dir), "b.txt", "git mv: the old name is gone")
+  eq(content(dir .. "b.txt"), "mine", "git mv: the content")
+  eq((tracked()), "b.txt", "git mv: the index follows")
 
-      repo()
-      with(git, "mv", function()
-        return false, "index.lock exists"
-      end, function()
-        local done, msg = file.rename("b.txt", aware)
-        eq(done, false, "git mv fails, " .. how .. ": reported")
-        ok(msg:find("index.lock exists", 1, true), "git mv fails, " .. how .. ": " .. msg)
-      end)
-      eq(names(dir), "a.txt", "git mv fails, " .. how .. ": the new name is free again")
-      eq(content(dir .. "a.txt"), "mine", "git mv fails, " .. how .. ": the file stays")
-    end)
-  end
+  repo()
+  with(git, "mv", function()
+    return false, "index.lock exists"
+  end, function()
+    local done, msg = file.rename("b.txt", aware)
+    eq(done, false, "git mv fails: reported")
+    ok(msg:find("index.lock exists", 1, true), "git mv fails: " .. msg)
+    eq(names(dir), "a.txt", "git mv fails: the new name is free again")
+    eq(content(dir .. "a.txt"), "mine", "git mv fails: the file stays")
+  end)
+  with(git, "mv", function(_, new)
+    H.write_file(new, "somebody's\n")
+    return false, "index.lock exists"
+  end, function()
+    eq((file.rename("b.txt", aware)), false, "git mv fails, the name is used by then: reported")
+    eq(content(dir .. "b.txt"), "somebody's", "git mv fails, the name is used by then: it stays")
+  end)
   repo()
   ok((late("rename", { git_aware = true, bang = true })), "git mv, with !: done")
   eq(content(dir .. "b.txt"), "mine", "git mv, with !: replaces it")
