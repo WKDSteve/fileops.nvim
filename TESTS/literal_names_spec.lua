@@ -18,7 +18,8 @@ local function spec(H)
     end
     local s = fd:read("*a")
     fd:close()
-    return s
+    -- Windows writes dos line ends
+    return (s:gsub("\r\n", "\n"))
   end
 
   ---Open `path` as it is: `:edit` would expand it on Windows.
@@ -151,7 +152,11 @@ local function spec(H)
     local ops = require("fileops.ops.file")
     H.write_file(dir .. "up.md", "up")
     open(dir .. "up.md")
-    eq(ops.resolve(dir .. lit .. "/x.md"), dir .. lit .. "/x.md", "save: the cwd counts as well")
+    eq(
+      vim.fs.normalize(ops.resolve(dir .. lit .. "/x.md"), { expand_env = false }),
+      vim.fs.normalize(dir .. lit .. "/x.md", { expand_env = false }),
+      "save: the cwd counts as well"
+    )
 
     -- what is typed is expanded
     eq(save("four", "./", lit .. ".md"), true, "save: a typed $NAME as the file name")
