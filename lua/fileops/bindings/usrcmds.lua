@@ -143,6 +143,16 @@ local function scandir_prefix(dir, prefix)
 end
 
 ---@internal
+---Complete `arg_lead` as typed. lib.nvim reads the names from the filesystem,
+---so each is literal; a lib.nvim without that function offers nothing.
+---@param arg_lead string
+---@return string[]
+local function complete_typed(arg_lead)
+  local ok, complete_path = pcall(require, "lib.nvim.fs.complete_path")
+  return ok and complete_path(arg_lead, "file") or {}
+end
+
+---@internal
 ---Complete `arg_lead` relative to the current buffer's directory instead of
 ---cwd (`getcompletion`'s default base), so `:File rename <Tab>` browses
 ---files next to the buffer being edited rather than wherever Neovim's cwd
@@ -172,12 +182,12 @@ end
 ---@return string[]
 local function complete_from_bufdir(arg_lead)
   if arg_lead:match("^~") or arg_lead:match("^/") or arg_lead:match("^%a:[\\/]") then
-    return vim.fn.getcompletion(arg_lead, "file")
+    return complete_typed(arg_lead)
   end
 
   local bufdir = vim.fn.expand("%:p:h")
   if bufdir == "" or vim.fn.isdirectory(bufdir) ~= 1 then
-    return vim.fn.getcompletion(arg_lead, "file")
+    return complete_typed(arg_lead)
   end
 
   local uv = vim.uv or vim.loop
