@@ -17,7 +17,6 @@ return {
     { wait = [[_G.text():find("lib.nvim detected", 1, true) ~= nil]], timeout = 5000 },
     { expect = [[_G.text():find("Neovim >= 0.9", 1, true) ~= nil]], note = "the version" },
     { expect = [[_G.text():find("libuv available", 1, true) ~= nil]], note = "libuv" },
-    { expect = [[_G.text():find("vim.fs.dir is available", 1, true) ~= nil]], note = "vim.fs.dir" },
     { expect = [[_G.text():find("plugin loaded", 1, true) ~= nil]], note = "the guard" },
     { expect = [[_G.text():find("ui.nvim detected", 1, true) ~= nil]], note = "ui.nvim" },
     { expect = [[_G.text():find("which-key", 1, true) ~= nil]], note = "which-key is reported" },

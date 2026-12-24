@@ -24,7 +24,8 @@ lua/fileops/
     entries.lua            Entries of a folder, read under exactly its name
     excmd.lua              File-taking Ex commands run on the path as given
                            (nvim_cmd with magic.file = false), so an already
-                           resolved path is not expanded a second time
+                           resolved path is not expanded a second time; cd into
+                           exactly the folder given
   ops/
     cycle.lua              Directory listing, indexing, navigation, open_path,
                             jump_edge (first/last)

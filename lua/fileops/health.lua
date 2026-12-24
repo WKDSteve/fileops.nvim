@@ -75,13 +75,6 @@ function M.check()
     end
   end
 
-  -- vim.fs.dir (used for directory listing)
-  if vim.fs and type(vim.fs.dir) == "function" then
-    ok("vim.fs.dir is available")
-  else
-    warn("vim.fs.dir is unavailable; :File next / :File prev will not work")
-  end
-
   -- guard flag
   if vim.g.loaded_fileops then
     ok("plugin loaded (vim.g.loaded_fileops = " .. tostring(vim.g.loaded_fileops) .. ")")

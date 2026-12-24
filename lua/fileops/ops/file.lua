@@ -1315,7 +1315,7 @@ function M.cd_here(opts)
 
   local scope = opts.scope
   local cmd = (scope == "cd" or scope == "tcd") and scope or "lcd"
-  local ok, err = pcall(excmd.with_path, cmd, dir)
+  local ok, err = pcall(excmd.cd, cmd, dir)
   if not ok then
     return false, "cd failed: " .. tostring(err)
   end
