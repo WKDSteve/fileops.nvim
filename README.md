@@ -60,6 +60,7 @@ each page answers.
 - [Integrations](docs/FEATURES/INTEGRATIONS.md) — context menu, explorer refresh, which-key labels.
 - [Health check](docs/FEATURES/INTEGRATIONS.md#checkhealth-fileops) — what `:checkhealth fileops` reports.
 - [Architecture](docs/architecture.md) — module layout and responsibilities.
+- [Glossary](docs/GLOSSARY.md) — what the terms used here mean, with references.
 - [Contributing](docs/CONTRIBUTING.md) — ground rules, project layout, and how to add a subcommand.
 - [Feedback](https://github.com/WKDSteve/fileops.nvim/issues) — bugs, features, usage questions (or a [discussion](https://github.com/WKDSteve/fileops.nvim/discussions) for anything more open-ended).
 

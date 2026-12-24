@@ -23,6 +23,7 @@ The [repository README](../README.md) is the short version; this is the index.
 | [autocommands.md](autocommands.md) | Which autocommands does the plugin create, and which events does it emit? |
 | [BINDINGS.md](BINDINGS.md) | All of the above at a glance — one table per binding kind. |
 | [api.md](api.md) | Which Lua functions can I call directly? |
+| [GLOSSARY.md](GLOSSARY.md) | What the terms used here mean, with references |
 
 ## Under the hood
 
