@@ -120,6 +120,7 @@ another with respect to them.
 | `delete_target_spec.lua` | bindings/delete_confirm.lua: the file that is deleted is the one asked for, also when another buffer became current meanwhile. |
 | `git_pathspec_spec.lua` | util/git.lua: a file name with glob characters is no pattern for git (real temp repo). |
 | `late_target_spec.lua` | rename/move/duplicate/copy/bulk without `!`: a destination that turns up after the check stays, with git, without hard links and in a bulk rename. |
+| `respelling_spec.lua` | rename/move from `Foo.txt` to `foo.txt` without `!` on a file system that ignores case (played by stand-ins), also with git; two entries under Linux stay refused. |
 | `overwrite_copy_spec.lua` | ops/file.lua: a copy! that fails leaves the file it was to replace. |
 | `destination_taken_spec.lua` | ops/file.lua, ops/bulk.lua: a dangling link or a folder at the destination. |
 | `destination_buffer_spec.lua` | ops/file.lua: move!/rename! onto a file that is open in a buffer. |
