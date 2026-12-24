@@ -9,7 +9,9 @@
 
 Every `{path}`/`{dest}` argument below is itself optional: omit it and the
 command opens a `ui.kit.input` prompt instead of erroring. Cancelling the
-prompt (`<Esc>` or an empty answer) is a silent no-op.
+prompt (`<Esc>` or an empty answer) is a silent no-op. The answer is about the
+file the prompt was opened for, also when another window was entered meanwhile;
+if its buffer was closed or renamed by then, nothing happens and a message says so.
 `~` and `$VAR` in what you type are expanded, once. A folder that is really
 called `$NAME` stays that folder when completion, the folder list or a prefilled
 prompt supplied it.

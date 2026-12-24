@@ -20,6 +20,7 @@ local file = require("fileops.ops.file")
 local cycle = require("fileops.ops.cycle")
 local notify = require("fileops.util.notify")
 local config = require("fileops.config")
+local origin = require("fileops.util.origin")
 local keymap = require("lib.nvim.bindings.keymap")
 -- Shared with `:File delete` (bindings/usrcmds.lua): the
 -- confirm-on-unsaved-changes step, then delete + cascade-delete-assets
@@ -63,6 +64,7 @@ end
 ---@return fun()
 local function filtered_fn(direction)
   return function()
+    local asked = origin.here()
     require("ui.kit").input({
       title = "cycle to files matching: ",
       default = last_pattern,
@@ -78,12 +80,21 @@ local function filtered_fn(direction)
           vim.deepcopy(cfg.cycle or {}),
           { open_target = "replace", pattern = pattern }
         )
-        local dir, err = cycle.get_root_dir(copts)
-        if not dir then
-          notify.warn(err or "cannot determine root directory")
-          return
+        local count = vim.v.count1
+        if copts.confirm_on_modified and origin.shown(asked) and vim.bo[asked.buf].modified then
+          -- the dialog about its unsaved changes belongs to its window
+          vim.api.nvim_set_current_win(asked.win)
         end
-        notify.report(cycle.navigate(dir, direction, copts, vim.v.count1))
+        notify.report(origin.call(asked, pattern, function(shown)
+          if not shown then
+            return false, "the window to open a file in no longer shows " .. asked.name
+          end
+          local dir, err = cycle.get_root_dir(copts)
+          if not dir then
+            return false, err or "cannot determine root directory"
+          end
+          return cycle.navigate(dir, direction, copts, count)
+        end))
       end,
     })
   end
@@ -96,6 +107,13 @@ end
 ---@return nil
 local function bulk_rename()
   local kit = require("ui.kit")
+  -- the folder of the buffer the key was pressed in, not of the one that is
+  -- current when both answers are in
+  local dir, dir_err = cycle.get_root_dir({ root = "buffer_dir" })
+  if not dir then
+    notify.warn(dir_err or "cannot determine directory")
+    return
+  end
   kit.input({
     title = "bulk rename — pattern: ",
     on_submit = function(pattern)
@@ -106,7 +124,7 @@ local function bulk_rename()
       kit.input({
         title = ("bulk rename — replace %q with: "):format(pattern),
         on_submit = function(replacement)
-          bulk_confirm.run(pattern, replacement, false)
+          bulk_confirm.run(pattern, replacement, false, dir)
         end,
       })
     end,

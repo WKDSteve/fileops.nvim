@@ -29,10 +29,14 @@ end
 ---@param pattern string  Lua pattern matched against each file name.
 ---@param replacement string|nil  Default: empty.
 ---@param bang? boolean
-function M.run(pattern, replacement, bang)
+---@param dir? string  Default: the folder of the current buffer.
+function M.run(pattern, replacement, bang, dir)
   replacement = replacement or ""
 
-  local dir, dir_err = cycle.get_root_dir({ root = "buffer_dir" })
+  local dir_err
+  if not dir then
+    dir, dir_err = cycle.get_root_dir({ root = "buffer_dir" })
+  end
   if not dir then
     notify.warn(dir_err or "cannot determine directory")
     return
