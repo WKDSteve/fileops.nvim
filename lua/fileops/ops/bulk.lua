@@ -427,6 +427,11 @@ function M.execute(plan, opts)
     return 0, nil, notes
   end
 
+  local moved_buffers, reason = rebuffer.moved_buffers()
+  if not moved_buffers then
+    return 0, "bulk rename " .. reason, notes
+  end
+
   local analysis = M.analyze(plan)
   if #analysis.duplicates > 0 then
     local d = analysis.duplicates[1]
@@ -584,23 +589,21 @@ function M.execute(plan, opts)
     -- different strings for one file. Comparing the raw forms left the
     -- open buffer pointing at the name the rename had just vacated -- and
     -- the next `:w` wrote that file back into existence.
+    local follow = {}
     for _, b in ipairs(src_bufs) do
-      -- Only advance the memo when the rename actually took (e.g. not E95,
-      -- another buffer already named `to`): on failure the buffer's real
-      -- name -- and so its key -- didn't change, and advancing the memo
-      -- anyway would hide it from a later item in this same batch that
-      -- should also match it by its true, still-old name. Not silent: that
-      -- buffer's `:w` would write the old name back.
-      if pcall(api.nvim_buf_set_name, b, to) then
-        buf_key[b] = kt
-        rebuffer.settle(b)
-      else
-        notes[#notes + 1] = ("buffer %d still shows %s: another buffer is named %s"):format(
-          b,
-          from,
-          to
-        )
-      end
+      follow[#follow + 1] = { buf = b, name = api.nvim_buf_get_name(b), to = to }
+      -- Asked again at the next look: a buffer that could not get the name (E95)
+      -- still has the old one, and a later item of this batch may match that.
+      buf_key[b] = nil
+    end
+    -- Of two buffers of one file, the one with unsaved changes gets the name.
+    -- Not silent about the other: its `:w` would write the old name back.
+    for _, left in ipairs((moved_buffers.follow(follow, rebuffer.settle))) do
+      notes[#notes + 1] = ("buffer %d still shows %s: another buffer is named %s"):format(
+        left.buf,
+        from,
+        to
+      )
     end
     return true, nil
   end

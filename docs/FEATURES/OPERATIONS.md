@@ -30,6 +30,9 @@ written first. The only difference between the two: `rename` reloads the
 buffer from disk afterwards (resetting signs/diagnostics), `move` leaves
 buffer content and undo history untouched. Both are git-aware and
 session-compat aware (see below) and retry a transient sharing violation.
+Other buffers of the same file, opened through a link to its folder, are
+re-pointed as well; one that cannot be (another buffer has the name) is named
+in the message.
 
 - **Module:** `ops/file.lua` (`M.rename`, `M.move`, shared
   `move_or_rename` internal), `lua/fileops/init.lua` (`M.rename`, `M.move`)

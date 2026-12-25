@@ -597,6 +597,11 @@ local function move_or_rename(new_path, opts)
   local reload = opts.reload ~= false
   local action = opts.action or "rename"
 
+  local moved_buffers, reason = rebuffer.moved_buffers()
+  if not moved_buffers then
+    return false, action .. " " .. reason
+  end
+
   local b = cur_buf()
   if not b then
     return false, "no valid buffer"
@@ -645,6 +650,12 @@ local function move_or_rename(new_path, opts)
     end
   end
 
+  -- Other buffers of the same file, opened through a link: Windows keeps the link
+  -- in the name. Looked up before the rename, the old name leads nowhere after it.
+  local others = vim.tbl_filter(function(item)
+    return item.buf ~= b
+  end, moved_buffers.plan(old, abs))
+
   local tracked = opts.git_aware and git.is_tracked(old, opts.git_cmd)
   local used_git = false
 
@@ -691,6 +702,8 @@ local function move_or_rename(new_path, opts)
   else
     rebuffer.settle(b)
   end
+  -- after the current one: of two buffers of one file Neovim gives the name to the first
+  local left = moved_buffers.follow(others, not reload and rebuffer.settle or nil)
 
   M.notify_change(action, abs, opts)
 
@@ -706,8 +719,15 @@ local function move_or_rename(new_path, opts)
   end
 
   local suffix = tracked and (used_git and " (git mv)" or " (git-tracked)") or ""
-  return true,
-    (action .. "d %s → %s%s"):format(fn.fnamemodify(old, ":t"), fn.fnamemodify(abs, ":t"), suffix)
+  local msg = (action .. "d %s → %s%s"):format(
+    fn.fnamemodify(old, ":t"),
+    fn.fnamemodify(abs, ":t"),
+    suffix
+  )
+  for _, item in ipairs(left) do
+    msg = msg .. "; " .. item.text
+  end
+  return true, msg
 end
 
 ---Rename the file of the current buffer on disk and update the buffer name.
