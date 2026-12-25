@@ -10,8 +10,8 @@ return {
   steps = {
     {
       lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_helpers.lua")
-      _G.drop_rtp("lib.nvim")
-      _G.drop_rtp("ui.nvim")
+      _G.drop_rtp("lua/lib/nvim")
+      _G.drop_rtp("lua/ui")
       for name in pairs(package.loaded) do
         if name:find("^lib%.") or name:find("^ui%.") then
           package.loaded[name] = nil
