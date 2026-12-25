@@ -14,6 +14,8 @@ local origin = require("fileops.util.origin")
 local delete_confirm = require("fileops.bindings.delete_confirm")
 -- Shared with the bulk_rename keymap: preview, dialog, rename.
 local bulk_confirm = require("fileops.bindings.bulk_confirm")
+-- Shared with the `cd` keymap: `cd.scope` and `cd.refresh_explorers`.
+local cd_here = require("fileops.bindings.cd")
 
 -- ─── Subcommand catalogue ─────────────────────────────────────────────────────
 
@@ -72,12 +74,6 @@ local HELP_TEXT = table.concat({
 }, "\n")
 
 local CD_SCOPES = { "window", "tab", "global" }
-
-local CD_SCOPE_MAP = {
-  ["window"] = "lcd",
-  ["tab"] = "tcd",
-  ["global"] = "cd",
-}
 
 local CYCLE_TARGETS = {
   "%",
@@ -597,11 +593,7 @@ local HANDLERS = {
   end,
 
   cd = function(ctx)
-    local cfg = config.get()
-    local arg = ctx.fargs[1] and CD_SCOPE_MAP[ctx.fargs[1]:lower()]
-    local scope = arg or (cfg.cd and CD_SCOPE_MAP[cfg.cd.scope]) or "lcd"
-    local cd_refresh = not (cfg.cd and cfg.cd.refresh_explorers == false)
-    report(file.cd_here({ scope = scope, refresh = cd_refresh }))
+    report(cd_here.run(ctx.fargs[1]))
   end,
 
   next = function(ctx)

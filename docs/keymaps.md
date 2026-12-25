@@ -20,6 +20,10 @@ Keymaps are registered only when `setup()` is called, and only for keys whose
 All cycle keymaps respect `v:count1`, so `3<leader>nf` jumps three files
 forward.
 
+The delete keys use `delete.mode` and `delete.on_before_delete` only: unlike
+`:File delete` they ignore `git_aware`, `retry` and `explorer.refresh_on_change`
+(open explorers are always refreshed).
+
 Eight further actions have an `lhs` slot but are **unset by default** —
 `next_filtered`, `prev_filtered`, `delete_force`, `path`, `cd`, `info`,
 `lockinfo`, `bulk_rename`. Making a keymap possible is a different thing from

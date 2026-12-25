@@ -104,6 +104,7 @@ another with respect to them.
 | `file_paths_spec.lua` | `ops/file.lua`: path resolution (spaces, `%`/`#`, globs, drive letters, relative vs. absolute), `ensure_parent` failures, `edit_new`/`save_as`/`write_to`/`mk_parent`, `notify_change`, `copy_path`, the `info` size ladder. |
 | `file_delete_spec.lua` | `ops/file.lua`: trash vs. permanent, the unsaved guard, window bookkeeping after a delete, `delete_path`, the `on_before_delete` veto, `diagnose_lock`, vanished sources. |
 | `bulk_spec.lua` | `ops/bulk.lua`: plan/execute, conflicts, hidden-file filtering. |
+| `cd_key_spec.lua` | The `cd` keymap honours `cd.scope` and `cd.refresh_explorers`, like `:File cd`. |
 | `bulk_edge_spec.lua` | `ops/bulk.lua`: invalid patterns, the separator normalization, what `plan` excludes, partial failures, buffers following a rename. |
 | `git_spec.lua` | `util/git.lua`: `is_tracked`/`mv`/`rm` against a real temp git repo (skips if git is unusable). |
 | `git_async_spec.lua` | `util/git.lua`: the `_async` twins, driven to completion via `vim.wait`. |
