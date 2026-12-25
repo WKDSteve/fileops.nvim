@@ -12,6 +12,8 @@ lua/fileops/
     usrcmds.lua           Single :File command with subcommand dispatch
     bulk_confirm.lua      Bulk-rename preview + dialog, shared by the command
                           and the bulk_rename keymap
+    cd.lua                `:File cd` and the cd keymap (cd.scope,
+                          cd.refresh_explorers)
     keymaps.lua           Per-key configurable keymap registrations (the
                            which-key group labels are a field of the spec)
     autocmds.lua           auto_mkdir/on_hold/conflict_marks registration

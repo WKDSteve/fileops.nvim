@@ -675,6 +675,10 @@ Delete keymap (`keymaps.delete = true`): ~
 
   `<leader>fD`   `:File delete`
 
+The delete keys use `delete.mode` and `delete.on_before_delete` only: unlike
+`:File delete` they ignore `git_aware`, `retry` and
+`explorer.refresh_on_change` (open explorers are always refreshed).
+
 More actions have no default key; name one in `keymaps.lhs` to bind it:
 `next_filtered`, `prev_filtered` (prompt for a glob, then cycle within it),
 `delete_force` (`:File! delete`), `path`, `cd`, `info`, `lockinfo` and
@@ -930,6 +934,8 @@ Checks:
                               (which-key group labels are a field of the spec)
     bindings/bulk_confirm.lua  bulk-rename preview + dialog, shared by the
                               command and the keymap
+    bindings/cd.lua          `:File cd` and the cd keymap (cd.scope,
+                              cd.refresh_explorers)
     bindings/autocmds.lua    auto_mkdir/on_hold/conflict_marks/gitsuite_events
                               registration
     health.lua               checkhealth provider

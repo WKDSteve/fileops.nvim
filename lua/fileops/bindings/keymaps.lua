@@ -28,6 +28,8 @@ local keymap = require("lib.nvim.bindings.keymap")
 local delete_confirm = require("fileops.bindings.delete_confirm")
 -- Shared with `:File bulk rename`: preview, dialog, rename.
 local bulk_confirm = require("fileops.bindings.bulk_confirm")
+-- Shared with `:File cd`: `cd.scope` and `cd.refresh_explorers`.
+local cd_here = require("fileops.bindings.cd")
 
 local M = {}
 
@@ -292,7 +294,7 @@ function M.setup(cfg)
 
       cd = {
         rhs = function()
-          notify.report(file.cd_here({}))
+          notify.report(cd_here.run())
         end,
         desc = "cd to the current file's directory",
       },

@@ -40,7 +40,7 @@ is bound unless you name an `lhs`:
 | `next_filtered` / `prev_filtered` | n | Prompt for a glob, then cycle within it (`:File next *.lua` as a key) |
 | `delete_force` | n | Delete + force-close even with unsaved changes — the `:File! delete` form |
 | `path` | n | Copy the current path to the clipboard |
-| `cd` | n | `cd` to the current file's directory |
+| `cd` | n | `cd` to the current file's directory, like `:File cd` (`cd.scope`, `cd.refresh_explorers`) |
 | `info` | n | Show file info |
 | `lockinfo` | n | Diagnose which process locks this file |
 | `bulk_rename` | n | Bulk rename in this directory (prompts for pattern, then replacement; then preview + confirm like `:File bulk rename`) |
