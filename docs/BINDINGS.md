@@ -132,6 +132,13 @@ Every tree-changing op (new/write/saveas/writeto/mkdir/touch/rename/move/
 duplicate/copy/delete) also fires a `User FileopsChanged` autocmd
 (`{action, path}`), unconditionally — see
 [Autocommands § User FileopsChanged](autocommands.md#user-fileopschanged).
+A retried filesystem call fires `User FileopsRetry` (`{path, attempt, err}`)
+before each new attempt, see
+[Autocommands § User FileopsRetry](autocommands.md#user-fileopsretry).
+
+It also listens for `User GitsuiteBranchSwitched` and
+`User GitsuiteConflictsResolved` (gitsuite.nvim), to report the change and
+refresh the explorers.
 `rename`/`move` additionally resave the active `:mksession` session by
 default (`config.session_compat.enable`).
 
