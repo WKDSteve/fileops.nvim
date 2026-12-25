@@ -28,8 +28,9 @@ fileops.nvim provides a single unified `:File` command for all common file
 operations: create, navigate, rename, duplicate, and delete — plus matching
 keymaps and a Lua API.
 
-All file I/O goes through `vim.uv` (libuv) directly. No shell commands, no
-injection risk, fully cross-platform (Windows and Unix).
+Files are read and written through `vim.uv` (libuv) directly, on Windows and
+Unix alike. External programs run only for the OS trash, for git and for the
+lock-holder lookup of |:File-lockinfo|.
 
 ==============================================================================
 2. REQUIREMENTS                                         *fileops-requirements*
@@ -110,6 +111,7 @@ packer.nvim / pckr.nvim: >lua
       enable = true,
     },
     keymaps = {
+      enable = true,   -- false (or `keymaps = false`): bind no keymap
       cycle  = true,
       delete = true,
       lhs = {
@@ -132,7 +134,7 @@ packer.nvim / pckr.nvim: >lua
     },
     on_hold = {
       enable                = false,           -- opt-in
-      modes                 = "n",             -- "n"|"v"|"i" (any combination) or array; nil = n+v
+      modes                 = "n",             -- "n"|"v"|"i" (any combination, e.g. "nv") or array
       delay                 = 3000,             -- extra debounce (ms) beyond 'updatetime'
       throttle_ms           = 1200,             -- min time (ms) between triggers per window
       git_cmd               = "git",
@@ -216,8 +218,9 @@ delete.mode ~
   (`uv.fs_unlink` via lib.nvim.cross.fs.mutate, no undo). Default: `"trash"`.
 
 delete.on_before_delete ~
-  `fun(path: string): boolean|nil` called right before a file is deleted (by
-  |:File-delete| or `fileops.delete_current()`); return `false` to abort
+  `fun(path: string): boolean|nil` called right before a file is deleted by
+  |:File-delete| or a delete keymap (`fileops.delete_current()` only takes the
+  one in its own {opts}); return `false` to abort
   (nothing is deleted, the buffer is untouched). Useful for a git-tracked-file
   warning. Default: `nil`.
 
@@ -264,6 +267,10 @@ session_compat.enable ~
   sessions.nvim, ...) can hook the `User FileopsChanged` autocmd instead —
   see |fileops-autocmds|. Default: `true`.
 
+keymaps.enable ~
+  `false` binds no keymap at all; `keymaps = false` is the same. Default:
+  `true`.
+
 keymaps.cycle ~
   Master switch: register the `<leader>nf` / `<leader>pf` family.
   Default: `true`.
@@ -297,7 +304,7 @@ on_hold.enable ~
 
 on_hold.modes ~
   Mode filter for the preview: `"n"`, `"v"`, `"i"` (any combination as a
-  string, e.g. `"nv"`) or an array. Default: `nil` (Normal+Visual).
+  string, e.g. `"nv"`) or an array. Default: `"n"` (Normal).
 
 on_hold.events_override ~
   If set, fully replaces the auto-mapped events, e.g.
@@ -411,6 +418,11 @@ default (`session_compat.enable`, see |fileops-config|).
 ------------------------------------------------------------------------------
 5.1 Subcommands                                              *fileops-subcmds*
 
+:File save                                                *:File-save*
+  `:write` the current buffer. A `[No Name]` buffer asks for a file name,
+  then for a folder below the cwd (or a path typed by hand), and confirms
+  before it overwrites a file.
+
 :File new [path]                                          *:File-new*
   Set the current buffer's file name to `{path}`. Creates parent directories
   automatically. Does NOT write the buffer to disk.
@@ -485,9 +497,9 @@ default (`session_compat.enable`, see |fileops-config|).
 <
 
 :File[!] delete [%]                                       *:File-delete*
-  Delete the current file from disk and close the buffer. Uses `uv.fs_unlink`
-  by default (no shell command), or the OS trash/recycle bin when
-  `delete.mode = "trash"` — see |fileops-config|. If the buffer has unsaved
+  Delete the current file from disk and close the buffer. The file goes to
+  the OS trash/recycle bin by default, or is removed for good (`uv.fs_unlink`)
+  with `delete.mode = "permanent"` — see |fileops-config|. If the buffer has unsaved
   changes, plain `:File delete` asks first (ui.kit.confirm) instead of just
   refusing — decline or leave it unanswered and nothing is deleted; `!`
   skips the prompt and deletes + force-closes directly. If
@@ -586,7 +598,7 @@ default (`session_compat.enable`, see |fileops-config|).
 
 :File[!] bulk rename {pattern} {replacement}              *:File-bulk-rename*
   Batch-rename every regular file directly inside the current buffer's
-  directory (no recursion) whose name changes under
+  directory (no recursion, dot-files left out) whose name changes under
   `name:gsub(pattern, replacement)` — a Lua pattern, not a glob, applied to
   the file name only. Files the pattern doesn't match, or that `gsub` leaves
   unchanged, are left alone.
@@ -663,6 +675,11 @@ Delete keymap (`keymaps.delete = true`): ~
 
   `<leader>fD`   `:File delete`
 
+More actions have no default key; name one in `keymaps.lhs` to bind it:
+`next_filtered`, `prev_filtered` (prompt for a glob, then cycle within it),
+`delete_force` (`:File! delete`), `path`, `cd`, `info`, `lockinfo` and
+`bulk_rename`.
+
 Disable or remap a single key without touching the rest of the family: >lua
   require("fileops").setup({
     keymaps = {
@@ -712,8 +729,9 @@ on_hold (`CursorHold`/`CursorHoldI`) ~
   installed (optional soft dep, GS-26) — reuses its parser rather than
   fileops' own `git blame --porcelain`; the `git show` half is always
   fileops' own either way. Per-window throttled (`on_hold.throttle_ms`),
-  mode-aware (`on_hold.modes`), and cleared on the next cursor move. Sets
-  `vim.o.updatetime = 100` when enabled. Disabled by default — opt-in.
+  mode-aware (`on_hold.modes`), and cleared on the next cursor move. Lowers
+  `'updatetime'` to 100 when enabled, but only while it is still Neovim's
+  default. Disabled by default — opt-in.
 
   Enable with: >lua
     require("fileops").setup({ on_hold = { enable = true } })
@@ -798,8 +816,17 @@ spec in `bindings/keymaps.lua`.
 
 All functions are on the module table: `require("fileops")`.
 
+The file operations here do not read `delete.*`, `git_aware.*` or `retry.*`
+from |fileops-config|: pass what you need in {opts}.
+
 setup({opts})                                            *fileops.setup()*
   Configure and activate. Idempotent (subsequent calls are no-ops).
+
+save({bufnr}, {on_done})                                  *fileops.save()*
+  |:File-save| for {bufnr} (default: current); `on_done(saved)` is called once.
+
+save_as_prompt({bufnr}, {on_done})              *fileops.save_as_prompt()*
+  Ask for a name and a folder and save there, also when {bufnr} has a name.
 
 next({opts}, {count})                                     *fileops.next()*
   Open the next file. {opts} overrides `cycle` config for this call only.
@@ -845,6 +872,10 @@ delete_current({opts})                          *fileops.delete_current()*
   Delete current file. {opts}: `{ force?: boolean, mode?: "trash"|
   "permanent", on_before_delete?: fun(path): boolean|nil }`.
 
+diagnose_lock({cb}, {path})                    *fileops.diagnose_lock()*
+  |:File-lockinfo| from Lua; `cb(ok, msg)` gets the report, notified when
+  {cb} is nil.
+
 cd_here({opts})                                      *fileops.cd_here()*
   Change directory to the buffer's directory and refresh open explorers.
   {opts}: `{ scope?: "lcd"|"cd"|"tcd", refresh?: boolean }`.
@@ -881,6 +912,8 @@ Checks:
   - `which-key` integration status (optional)
   - `git` executable found (required for on_hold; used by git_aware when enabled)
   - `gitsigns.nvim` found (optional; on_hold prefers its inline preview)
+  - `gitsuite.nvim` and `filetree.nvim` found (both optional)
+  - Options the last `setup()` call rejected
 
 ==============================================================================
 12. ARCHITECTURE                                        *fileops-architecture*

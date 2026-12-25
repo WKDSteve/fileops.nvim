@@ -69,6 +69,8 @@ require("fileops").setup({
       next_vsplit     = "<leader>nv",
       prev_vsplit     = "<leader>pv",
       delete          = "<leader>fD",
+      -- No default key; name one to bind it:
+      -- next_filtered, prev_filtered, delete_force, path, cd, info, lockinfo, bulk_rename
     },
   },
   commands = true,   -- Register :File
@@ -81,7 +83,7 @@ require("fileops").setup({
   -- Ambient CursorHold line-diff preview (opt-in)
   on_hold = {
     enable = false,
-    modes = "n", -- "n"|"v"|"i" (any combination) or array; nil = n+v
+    modes = "n", -- "n"|"v"|"i" (any combination, e.g. "nv") or array
     delay = 3000, -- extra debounce (ms) beyond 'updatetime'
     throttle_ms = 1200, -- min time (ms) between triggers per window
     git_cmd = "git",
@@ -104,6 +106,10 @@ require("fileops").setup({
     hl_b = "DiffChange",
     hl_c = "DiffAdd",
   },
+  -- Refresh explorers on gitsuite.nvim's branch-switch/conflict-resolved events
+  gitsuite_events = {
+    enable = true,
+  },
 })
 ```
 
@@ -116,8 +122,10 @@ See [Keymaps](keymaps.md) for details on the `keymaps` table, and
 An unknown option — including a typo in a nested key, e.g. `cycle = {
 open_taget = "split"}` — is dropped before the merge instead of silently
 riding along as a dead field, and an invalid `delete.mode` falls back to its
-default (`"trash"`) rather than to its opposite. Both are reported by
-`:checkhealth fileops`, under the `config:` line.
+default (`"trash"`) rather than to its opposite. An invalid `retry.attempts`,
+`retry.backoff_ms`, `on_hold.modes` or `on_hold.ignore_buftypes`, and a section
+that is not a table, fall back to their defaults the same way. All of them are
+reported by `:checkhealth fileops`, as `config:` lines.
 
 Calling `setup()` a second time is a no-op: bindings are registered once, and
 it warns instead of silently discarding the options you passed.
