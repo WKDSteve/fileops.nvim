@@ -9,7 +9,7 @@ return {
   steps = {
     {
       lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_helpers.lua")
-      _G.drop_rtp("ui.nvim")
+      _G.drop_rtp("lua/ui")
       require("fileops").setup({})]],
       note = "ui.nvim taken off the runtimepath before anything loads it",
     },

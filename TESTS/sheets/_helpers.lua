@@ -210,16 +210,20 @@ function _G.repo(files)
   _G.git("commit", "-q", "-m", "init")
 end
 
----Take a dependency off the runtimepath (for a sheet about an install without it).
----@param tail string  Directory name, e.g. "ui.nvim".
-function _G.drop_rtp(tail)
-  local kept = {}
-  for _, dir in ipairs(vim.split(vim.o.runtimepath, ",", { plain = true })) do
-    if vim.fs.basename(vim.fs.normalize(dir)) ~= tail then
+---Take a dependency off the runtimepath (for a sheet about an install without it). Found by what the
+---directory holds, not by its name: `$LIB_NVIM_DIR` may point at a checkout called anything.
+---@param marker string  A path only that dependency has, e.g. "lua/ui".
+function _G.drop_rtp(marker)
+  local kept, dropped = {}, 0
+  for _, dir in ipairs(vim.opt.runtimepath:get()) do
+    if uv.fs_stat(dir .. "/" .. marker) then
+      dropped = dropped + 1
+    else
       kept[#kept + 1] = dir
     end
   end
-  vim.o.runtimepath = table.concat(kept, ",")
+  assert(dropped > 0, "nothing on the runtimepath has " .. marker)
+  vim.opt.runtimepath = kept
 end
 
 ---A registered explorer that counts its reloads, and a record of `User FileopsChanged`.
