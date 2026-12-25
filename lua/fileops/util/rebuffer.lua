@@ -36,6 +36,23 @@ function M.loaded_at(path, except)
   return out
 end
 
+---`lib.nvim.fs.moved_buffers`, or nil and why not: a plugin manager can update this plugin and leave lib.nvim behind.
+---Without it nothing is renamed, because a buffer that is missed writes the old file again.
+---@return table|nil moved_buffers
+---@return string|nil reason
+function M.moved_buffers()
+  local found, mod = pcall(require, "lib.nvim.fs.moved_buffers")
+  if found then
+    return mod, nil
+  end
+  local missing = tostring(mod):match("module '(lib%.nvim[%w_.]*)'")
+  if not missing then
+    error(mod, 0)
+  end
+  return nil,
+    ("needs %s, which the installed lib.nvim does not have: update lib.nvim"):format(missing)
+end
+
 ---@internal
 ---The bytes a `:write` of `bufnr` would produce, nil when that cannot be told
 ---without writing (another encoding than UTF-8, old Mac line ends).
