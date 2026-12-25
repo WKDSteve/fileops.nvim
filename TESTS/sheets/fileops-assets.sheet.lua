@@ -98,7 +98,8 @@ return {
       note = "primary first",
     },
     { keys = "<CR>", note = "Cancel has the focus" },
-    { settle = 100 },
+    { wait = "not _G.dialog()", timeout = 4000 },
+    { lua = "vim.wait(300)", note = "time for a cascade that must not come" },
     {
       expect = [[_G.exists("post.md") and _G.exists("assets/pic.png")]],
       note = "cancelled: all stays",
