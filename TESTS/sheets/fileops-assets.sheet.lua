@@ -29,6 +29,8 @@ return {
         },
       })
       _G.sandbox()
+      -- a project marker: filetree.nvim offers no deletion where it cannot tell how far to search
+      vim.fn.mkdir(_G.p(".git"), "p")
       function _G.reset()
         vim.cmd("silent! %bwipeout!")
         _G.put("post.md", "![p](assets/pic.png)\n![s](assets/shared.png)\n")
