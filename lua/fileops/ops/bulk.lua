@@ -147,8 +147,11 @@ end
 ---Asked of the filesystem rather than the platform: a case-sensitive volume
 ---on macOS or Windows exists, and so does a case-insensitive one on Linux.
 ---The question is whether the same name with every letter's case swapped
----reaches the same file. Only when the name has no letters (or the
----filesystem reports no inode) does the platform default decide.
+---reaches the same entry of the folder. The file number does not tell that:
+---Windows' are often rounded, so two files (`a` and `A` where case counts)
+---can show the same one, and one would be overwritten as if it were the
+---other. `is_respelling` lists the folder instead. Only when the name has no
+---letters (or a lib.nvim is too old to tell) does the platform default decide.
 ---@param path string
 ---@return boolean
 local function probe_case_insensitive(path)
@@ -159,13 +162,8 @@ local function probe_case_insensitive(path)
       local up = c:upper()
       return up == c and c:lower() or up
     end)
-    local a = uv.fs_stat(p)
-    if swapped ~= tail and a and (a.ino or 0) ~= 0 then
-      local b = uv.fs_stat(dir .. "/" .. swapped)
-      if not b then
-        return false
-      end
-      return b.ino == a.ino and b.dev == a.dev
+    if swapped ~= tail and fsops.is_respelling and uv.fs_stat(p) then
+      return fsops.is_respelling(p, dir .. "/" .. swapped)
     end
   end
   return fn.has("win32") == 1 or fn.has("mac") == 1

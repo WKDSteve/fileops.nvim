@@ -551,6 +551,23 @@ local function failed(what, err, abs)
 end
 
 ---@internal
+---Whether two stat results are surely those of one file. Device and file number
+---alone do not tell: Windows' numbers are often rounded. `lib.nvim.fs.same_file`
+---answers; with a lib.nvim that lacks it, only a number that a Lua number holds
+---exactly counts.
+---@param a uv.fs_stat.result
+---@param b uv.fs_stat.result
+---@return boolean
+local function surely_one(a, b)
+  local found, same_file = pcall(require, "lib.nvim.fs.same_file")
+  if found then
+    return same_file(a, b) == true
+  end
+  local ino = a.ino or 0
+  return ino ~= 0 and ino < 2 ^ 53 and ino == b.ino and a.dev == b.dev
+end
+
+---@internal
 ---`git mv -f`, but only to a name that is free. git replaces what is there
 ---with `-f`, and what turned up since `refusal` looked would be gone. So an
 ---empty file, made exclusively, holds the name before git starts, and git
@@ -574,7 +591,7 @@ local function git_mv_new(old, abs, git_cmd)
   end
   -- Free the name again, unless something else has it by now.
   local now = uv.fs_lstat(abs)
-  if now and held and now.ino == held.ino and now.dev == held.dev and now.size == 0 then
+  if now and held and now.size == 0 and surely_one(held, now) then
     uv.fs_unlink(abs)
   end
   return false, git_err
