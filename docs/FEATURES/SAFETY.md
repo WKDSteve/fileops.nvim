@@ -23,7 +23,8 @@ directory, independent of Neovim's global cwd.
 ## Sharing-violation retry
 
 Rename/move/duplicate/copy/delete retry a transient `EBUSY`/`EPERM`/`EACCES`
-failure with a doubling backoff before giving up, and fire `User
+failure with a doubling backoff before giving up (delete only with
+`delete.mode = "permanent"`; `git mv`/`git rm` are not retried), and fire `User
 FileopsRetry` (`{path, attempt, err}`) before each new attempt so another
 plugin can release its own handle on the path — waiting alone can't outlast a
 handle held inside the same Neovim process. Also releases neo-tree's own

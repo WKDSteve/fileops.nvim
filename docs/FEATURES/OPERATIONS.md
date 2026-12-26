@@ -61,14 +61,14 @@ lib.nvim (without `mutate.is_respelling`) still asks for it.
 - **Usercmds:** `:File[!] duplicate [%] [dest]`, `:File[!] copy [%] [dest]`
   — see [docs/commands.md](../commands.md#file-duplicate--dest)
 - **Config:** `opts.retry`, `opts.git_aware` (adds a tracked-source note to
-  the result message only — duplicate/copy never run a git command)
+  the result message only — duplicate/copy never run `git mv` or `git rm`)
 
 ## Delete (permanent or trash)
 
 Deletes the current file from disk and closes its buffer, steering any window
 showing that buffer onto an alternate listed buffer first so closing it
-doesn't spawn an empty scratch buffer. Refuses on unsaved changes unless `!`
-force-closes. `delete.mode = "trash"` sends the file to the OS trash/recycle
+doesn't spawn an empty scratch buffer. On unsaved changes `:File delete` and
+the delete keys ask first; `!` force-closes without asking. `delete.mode = "trash"` sends the file to the OS trash/recycle
 bin (`lib.nvim.fs.trash`) instead of a permanent `fs_unlink`; `:File delete`
 and the delete keys do that without blocking the editor (the trash program,
 PowerShell on Windows, runs in the background and the buffer closes once the

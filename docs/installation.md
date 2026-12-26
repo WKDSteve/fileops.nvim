@@ -16,8 +16,10 @@
   nothing loads it until one of those runs, but there is no fallback: the
   default keymaps and several `:File` subcommands raise an error without it.
 
-No CLI tools are required — all I/O goes through libuv directly, which is
-what keeps behaviour identical on Windows and Unix.
+No CLI tool has to be installed — file operations go through libuv directly,
+which keeps behaviour the same on Windows and Unix. The exception is trashing
+(`delete.mode = "trash"`, the default), which uses the system's own means:
+PowerShell on Windows, `osascript` on macOS, `gio` or `trash-put` on Linux.
 
 ### Optional
 
