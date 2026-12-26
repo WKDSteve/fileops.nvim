@@ -23,5 +23,16 @@ fileops.delete_current(opts?)        -- :File delete
 fileops.cd_here(opts?)               -- :File cd
 ```
 
-See [Command reference](commands.md) for the equivalent `:File` subcommand
-behaviour of each function.
+See [Command reference](commands.md) for the behaviour of each subcommand. The
+file functions do not behave exactly like it: they use only the `opts` you
+pass, not your `setup()` options (`next`/`prev`/`first`/`last`/`open` are the
+exception, they merge over `cycle`), and they never ask a question.
+
+- `delete_current(opts)` sends to the trash unless `opts.mode = "permanent"`,
+  whatever `delete.mode` says, and does not run `delete.on_before_delete`
+  unless you pass it. It refuses a modified buffer unless `opts.force`.
+- `rename`/`move`/`duplicate`/`copy` are not git-aware, do not resave the
+  session and overwrite only with `opts.bang`, unless you pass `git_aware`,
+  `session_compat` and so on.
+- `cd_here(opts)` takes `opts.scope = "lcd"` (default), `"tcd"` or `"cd"` --
+  not the `window`/`tab`/`global` words of `:File cd` -- and ignores `cd.*`.

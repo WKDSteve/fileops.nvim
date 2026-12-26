@@ -22,10 +22,10 @@ current (stay listed), split, vsplit, tab, background.
   `:File[!] last [target]` — see [docs/commands.md](../commands.md#countfile-next-target-glob--countfile-prev-target-glob)
 - **Keymaps:** `<leader>nf`/`<leader>pf` family (8 keys total) — see
   [docs/keymaps.md](../keymaps.md). Since 2026-08-24 also `next_filtered` /
-  `prev_filtered` (unset by default): they prompt once for a glob and then
-  cycle within it, which is the only shape a bare keypress can take for
-  `:File next *.lua`. The glob is remembered for the session, so walking a
-  filtered set does not mean retyping it at every step.
+  `prev_filtered` (unset by default): they prompt for a glob and cycle within
+  it, which is the only shape a bare keypress can take for `:File next *.lua`.
+  The prompt is prefilled with the last glob of the session, so walking a
+  filtered set is one `<CR>` per step, not retyping it.
 
 ## Keymap options for the command-only actions
 

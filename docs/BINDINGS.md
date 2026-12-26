@@ -103,9 +103,10 @@ gated by `config.commands` (a single boolean — there is only one command).
 | `:File[!] open` | `[target]` | Reopen the current file in a different window target |
 | `:File path` | `[mode]` | Copy the current file's path to the clipboard (abs/rel/name/dir) |
 | `:File info` | — | Show size/mtime/permissions for the current file |
+| `:File lockinfo` | `[path]` | Is the file locked now, and by which process (Windows) |
 | `:File[!] bulk rename` | `{pattern} {replacement}` | Batch-rename files in the directory via a Lua pattern (preview + confirm) |
 | `:File cd` | `[scope]` | Set cwd to buffer's dir + refresh file explorer |
-| `:File help` | — | Show a short usage overview in the command line |
+| `:File help` | — | Show a short usage overview as a notification |
 
 Full reference: [commands.md](commands.md)
 or `:h fileops-command`.
@@ -114,7 +115,7 @@ or `:h fileops-command`.
 
 Registered by [`bindings/autocmds.lua`](../lua/fileops/bindings/autocmds.lua),
 gated by `config.auto_mkdir.enable` / `config.on_hold.enable` /
-`config.conflict_marks.enable`.
+`config.conflict_marks.enable` / `config.gitsuite_events.enable`.
 
 | Event | augroup | Action | gated by |
 |---|---|---|---|

@@ -6,8 +6,8 @@ filesystem operation and keeps the buffer in step with it.
 
 fileops.nvim wraps the whole single-file lifecycle — create, write, rename,
 move, duplicate, copy, delete, navigate, diagnose — behind one user command and
-a small, focused Lua API, with libuv doing every bit of I/O (no shell,
-cross-platform).
+a small, focused Lua API, with libuv doing the file I/O (cross-platform, no
+shell; only trashing a file and the opt-in git features start programs).
 
 This folder is the feature catalog: what the plugin does and why. For reference
 detail — exact arguments, defaults, event names — see

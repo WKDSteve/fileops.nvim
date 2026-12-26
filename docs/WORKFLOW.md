@@ -22,8 +22,8 @@ project root, `:File rename sibling.lua` lands next to `file.lua`
 the project root. Both are deliberate — `rename`/`move`/`duplicate`/`copy`
 act *on* an existing file so "same folder" is the useful default; the create
 family has no existing file to anchor to, so it falls back to the same base
-`:write` already uses. Reach for `:File rename %:h/sibling.lua` (or just
-`:File touch` with an absolute path) when you actually want the other base.
+`:write` already uses. Type an absolute path when you actually want the other
+base (`%:h` is not expanded in `:File` arguments).
 
 Tab-completion follows the buffer-directory rule everywhere it applies:
 `:File rename <Tab>` browses files next to the one you're editing, not cwd —
@@ -36,8 +36,8 @@ you commit to a destination.
 — "delete anyway (force-close)?"): decline or leave it unanswered and
 nothing is deleted, not even a partial write. `:File! delete` skips that
 prompt and force-closes and deletes directly. If you've configured
-`delete.on_before_delete`, it runs *before* either of those checks touch the
-disk and can veto the deletion by returning `false` — the one hook point to
+`delete.on_before_delete`, it runs after that question and before anything
+touches the disk, and can veto the deletion by returning `false` — the one hook point to
 add your own "warn on git-tracked files" gate, since fileops itself only
 *notes* tracked-ness via `git_aware`, it never blocks a delete on it by
 default.
@@ -64,7 +64,7 @@ before you wonder why the window didn't go blank.
 
 `git_aware.enable = true` alone only adds a "(git-tracked)" note to the
 result message — the actual filesystem op still goes through libuv.
-`git mv -f`/`git rm -f` only run when you *also* set `git_warn_only = false`:
+`git mv -f`/`git rm -f` only run when you *also* set `git_aware.warn_only = false`:
 
 ```lua
 require("fileops").setup({
@@ -75,7 +75,7 @@ require("fileops").setup({
 Two things worth knowing before flipping `warn_only = false`: delete only
 uses `git rm` when `delete.mode == "permanent"` (trashing a file is a
 different operation, so trash mode always just notes tracked-ness and trashes
-it anyway), and `duplicate`/`copy` never run a git command at all regardless
+it anyway), and `duplicate`/`copy` never run `git mv` or `git rm` regardless
 of this setting — there's no git-native "copy", the new file just starts out
 untracked.
 
@@ -132,23 +132,23 @@ would end up under the same new name refuse the whole batch.
 
 ## Cycling with a glob filter, and the target/glob argument-order trap
 
-`:File next`/`:File prev` take an optional `[target]` and an optional
-`[glob]`, in either order — the first argument is treated as a target
-keyword if it matches one (`%`, `replace`, `stay`, `current`, `new`, `split`,
-`vsplit`, `tab`, `bg`, `background`), and as the glob pattern otherwise:
+`:File next`/`:File prev` take an optional `[target]` followed by an optional
+`[glob]`. The first argument is treated as a target keyword if it matches one
+(`%`, `replace`, `stay`, `current`, `new`, `split`, `vsplit`, `tab`, `bg`,
+`background`), and as the glob pattern otherwise; a target after a glob is
+ignored:
 
 ```
 :File next *.lua               -- next *.lua file, default target
 :File next vsplit *.lua        -- next *.lua file, in a vsplit
-:2File next                    -- skip 2 files (v:count1)
+:2File next                    -- skip 2 files (command count)
 :File! next                    -- bypass the modified-buffer confirm
 ```
 
-The trap: there is no way to pass a glob that happens to collide with a
-target keyword's spelling (unlikely in practice, but a glob like `split`
-alone would be read as the target, not the pattern) — if that ever matters,
-pair it with an explicit target first (`:File next replace split*`) so the
-glob lands in the second slot unambiguously.
+The trap: a glob spelled like a target keyword is read as the target (unlikely
+in practice, but a glob like `split` alone would be) — if that ever matters,
+put an explicit target first (`:File next replace split`) so the glob lands in
+the second slot.
 
 Set `cycle.root = "buffer_dir_recursive"` (or `"cwd_recursive"`) once, in
 config, if you want `next`/`prev`/`first`/`last` to walk subdirectories
@@ -161,7 +161,7 @@ toggle per call.
 
 `on_hold` (off by default) needs the current buffer's directory to be inside
 a git work tree, and — with `only_tracked` at its default `true` — the file
-itself must be tracked. Both checks run via a synchronous `git`
+itself must be tracked. Both checks run via an asynchronous `git`
 subprocess on every trigger, so it's a real no-op (not an error, not a
 notification) on an untracked scratch file or outside any repo, silently.
 If gitsigns.nvim is also installed, `on_hold` prefers its
@@ -179,7 +179,7 @@ place for you is a **different** setting depending on which op:
 create/rename/move/duplicate/copy/delete, while `:File cd`'s own explorer
 refresh is `cd.refresh_explorers` (also default `true`, but independent). If
 you use a session/tree-explorer plugin that reacts to the raw event instead
-of a in-place reload, you can turn either or both off without losing the
+of an in-place reload, you can turn either or both off without losing the
 event itself — hook `User FileopsChanged` for your own reaction:
 
 ```lua
@@ -232,7 +232,7 @@ plain filesystem rename (since `git_aware.warn_only = false`), reloads the
 buffer from disk at the new path, fires `User FileopsChanged`, reloads
 neo-tree/nvim-tree in place, and resaves the active session so it doesn't
 point at the stale path — all before the notification for it appears. If it
-fails with `EBUSY` instead (a watcher still holding the old path), the retry
-budget already tried up to 6 times with a doubling backoff before giving up;
-`:File lockinfo` on the old path is the next step, not a second manual
-retry.
+fails instead (a watcher still holding the old path), note that `git mv` is
+not retried (the libuv rename without `warn_only = false` is, up to 6 times
+on Windows); `:File lockinfo` on the old path is the next step, not a second
+manual retry.

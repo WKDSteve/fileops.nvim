@@ -8,7 +8,8 @@
 `%` is an optional explicit "current file" scope — always implied when omitted.
 
 Every `{path}`/`{dest}` argument below is itself optional: omit it and the
-command opens a `ui.kit.input` prompt instead of erroring. Cancelling the
+command opens a `ui.kit.input` prompt instead of erroring (`:File lockinfo`
+is the exception, it takes the current file). Cancelling the
 prompt (`<Esc>` or an empty answer) is a silent no-op. The answer is about the
 file the prompt was opened for, also when another window was entered meanwhile;
 if its buffer was closed or renamed by then, nothing happens and a message says so.
@@ -218,12 +219,13 @@ and `!` behaviour as `next`/`prev`.
 Reopen the current buffer's own path in a different window target, without
 changing which file is shown — e.g. pop the file you're already editing into
 a vertical split or a new tab. Same `[target]` values as `next`/`prev`; `!`
-skips the modified-buffer confirm the same way it does there.
+skips the modified-buffer confirm the same way it does there. Without a
+confirm, `replace` on a modified buffer cannot reload it: Vim refuses (`E37`).
 
 ```
 :File open vsplit        → current file, in a vertical split
 :File open tab           → current file, in a new tab
-:File! open              → current file, reloaded, skipping the modified check
+:File! open              → current file, reloaded (no confirm dialog)
 ```
 
 ## `:File path [mode]`
@@ -294,7 +296,7 @@ plugins report the same findings in the same words.
 ## `:File[!] bulk rename {pattern} {replacement}`
 
 Batch-rename every regular file directly inside the current buffer's
-directory (no recursion) whose name changes under
+directory (no recursion; dot files and symlinks are left out) whose name changes under
 `name:gsub(pattern, replacement)` — a **Lua pattern**, not a glob, applied
 to the file name only (not the full path). Files the pattern doesn't match,
 or that `gsub` leaves unchanged, are left alone.
@@ -341,5 +343,5 @@ the new root. Optional `[scope]` overrides `cd.scope` for this call.
 
 ## `:File help`
 
-Show a short usage overview for every subcommand directly in the command
-line (via `notify.info`), without opening `:h fileops`.
+Show a short usage overview of every subcommand as a notification
+(`notify.info`), without opening `:h fileops`.

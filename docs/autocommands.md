@@ -48,7 +48,8 @@ require("fileops").setup({
 
 On `BufWinEnter`/`BufWinLeave`, highlights unresolved Git conflict markers
 (`<<<<<<<`, `=======`, `>>>>>>>`) using `matchadd`/`matchdelete`, scoped
-per-window.
+per-window. With gitsuite.nvim installed, its conflict parser does the
+highlighting instead (see [Integrations](FEATURES/INTEGRATIONS.md)).
 
 Gated by `config.conflict_marks.enable` (default `true`). Disable it entirely:
 
@@ -64,6 +65,8 @@ Every op that changes the file tree (`new`, `write`, `saveas`, `writeto`,
 `mkdir`, `touch`, `rename`, `move`, `duplicate`, `copy`, `delete`) fires a
 `User FileopsChanged` autocmd on success, so any plugin or user config can
 react — not just the two tree explorers fileops.nvim knows about directly.
+`write` reports the action `"new"`. The gitsuite.nvim events add
+`"git-checkout"` and `"git-conflict-resolved"`.
 
 ```lua
 vim.api.nvim_create_autocmd("User", {

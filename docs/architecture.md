@@ -44,8 +44,9 @@ docs/
   TESTS/                  Headless spec suite (see TESTS/README.md)
 ```
 
-All file I/O uses `vim.uv` (libuv) — no shell, no injection risk, fully
-cross-platform. `lib.nvim` is a **required** dependency (see
+File operations use `vim.uv` (libuv) — no shell, no injection risk, fully
+cross-platform; trashing a file (lib.nvim's trash helper, a system program)
+and the opt-in git commands are the exceptions. `lib.nvim` is a **required** dependency (see
 [Requirements](installation.md#requirements)): it supplies the `:File`
 command layer (`lib.nvim.bindings.usercmd.composer`), the injection-safe file
 primitives behind create/rename/duplicate/delete (`lib.nvim.cross.fs.mutate`),

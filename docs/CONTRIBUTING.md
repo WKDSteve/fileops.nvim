@@ -21,7 +21,8 @@ Work in a scratch directory. Several subcommands delete files.
 - Lua only, idiomatic Neovim Lua. 2-space indentation.
 - **All I/O goes through libuv directly.** No `os.execute`, no shelling out to
   `mv`/`cp`/`rm`. That is the single reason this plugin behaves identically on
-  Windows and Unix, and it is not negotiable for a convenience.
+  Windows and Unix, and it is not negotiable for a convenience. (Trashing,
+  which is the system's job, and the opt-in git commands are the exceptions.)
 - **The disk operation and the buffer operation are one unit.** A rename that
   succeeds on disk and leaves the buffer pointing at the old path is a bug, and
   so is the reverse. Decide up front whether the operation reloads the buffer
@@ -35,7 +36,7 @@ Work in a scratch directory. Several subcommands delete files.
   modified-buffer confirmation are what the bang is for. Do not use it to select
   a different behaviour.
 - **Every path argument is optional.** Omitting it opens a `ui.kit.input` prompt,
-  never an error.
+  never an error (`lockinfo` takes the current file).
 - Commands are registered through `lib.nvim.bindings.usercmd.composer`.
 - Descriptive commit messages.
 
@@ -43,8 +44,8 @@ Work in a scratch directory. Several subcommands delete files.
 
 | Path | Contains |
 | --- | --- |
-| `lua/fileops/ops/` | The filesystem operations themselves, over libuv |
-| `lua/fileops/features/` | Navigation, bulk rename, path/info/lockinfo reporting |
+| `lua/fileops/ops/` | The filesystem operations over libuv, directory navigation, bulk rename |
+| `lua/fileops/features/` | `on_hold` preview, conflict marks, the save prompt |
 | `lua/fileops/bindings/` | The `:File` route tree, completion, and the optional keymaps |
 | `lua/fileops/config/` | Defaults and `setup()` validation |
 | `lua/fileops/integrations/` | Soft-dependency bridges (context-menu entries, filetree.nvim) |
@@ -80,14 +81,15 @@ bash scripts/test.sh
 ```
 
 (`--file <substring>` runs only matching specs, `--json <path>` also writes the
-machine-readable result.) testing.nvim and lib.nvim are looked up in
-`$TESTING_NVIM_DIR` / `$LIB_NVIM_DIR`, `.deps/<name>`, `../<name>` and
+machine-readable result.) testing.nvim, lib.nvim and ui.nvim are looked up in
+`$<NAME>_DIR` (e.g. `$LIB_NVIM_DIR`), `.deps/<name>`, `../<name>` and
 `stdpath('data')/lazy/<name>`; a missing one is a loud error naming all four.
 
 Every fixture lives under `vim.fn.tempname()` — the suite never operates on
-the repository. [GitHub Actions](../.github/workflows/ci.yml) runs it on every
-push and PR to `main`, once on its own and once with neo-tree.nvim and
-nvim-tree.lua checked out as siblings. [`TESTS/README.md`](../TESTS/README.md)
+the repository. [GitHub Actions](../.github/workflows/ci.yml) runs it on pushes
+to `main` and `ci/**` and on pull requests, on Linux, Windows and macOS, with
+neo-tree.nvim and nvim-tree.lua checked out under `.deps/` for the explorer
+spec. [`TESTS/README.md`](../TESTS/README.md)
 lists what each spec covers, what is deliberately left out, and the bugs
 currently held in place by a regression assertion.
 

@@ -26,8 +26,9 @@
 
 File operations for Neovim — one command, all operations. `:File` creates,
 navigates, renames, duplicates and deletes files, keeping the buffer and the
-disk in agreement, with all I/O going through libuv directly rather than a
-shell.
+disk in agreement, with file operations going through libuv directly rather
+than a shell (trashing a file is the exception: that is the system's own
+recycle bin).
 
 ---
 

@@ -14,7 +14,7 @@ Then the rest follows the same shape; omit an argument and it asks:
 :File path rel             " the cwd-relative path, to the clipboard
 :File next *.lua           " next Lua file in this directory
 :File info                 " size, mtime, permissions
-:File delete!              " delete it and force-close the buffer
+:File! delete              " delete it and force-close the buffer
 ```
 
 Verify your setup any time with:

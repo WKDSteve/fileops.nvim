@@ -35,8 +35,8 @@ per-window throttled, and cleared on the next cursor move via a generation
 counter that invalidates a stale run — whether still waiting on git or
 delayed via `cfg.delay` — after a mode change. Skips buffers outside a git
 repo, untracked files (when `only_tracked`), and files with unsaved changes
-(when `require_clean_buffer`). Sets `vim.o.updatetime = 100` when enabled to
-match the responsiveness the fallback preview needs.
+(when `require_clean_buffer`). Sets `vim.o.updatetime = 100` when enabled,
+but only while it is still Neovim's default (4000).
 
 - **Module:** `features/on_hold.lua` (`M.setup`),
   `bindings/autocmds.lua` (`M.attach_on_hold`)
@@ -53,7 +53,8 @@ match the responsiveness the fallback preview needs.
 
 Highlights unresolved Git conflict markers (`<<<<<<<`, `=======`, `>>>>>>>`)
 per-window via `matchadd`/`matchdelete` on `BufWinEnter`, cleared on
-`BufWinLeave`.
+`BufWinLeave` (with gitsuite.nvim installed, its parser highlights them
+instead).
 
 - **Module:** `features/conflict_marks.lua` (`M.setup`),
   `bindings/autocmds.lua` (`M.attach_conflict_marks`)

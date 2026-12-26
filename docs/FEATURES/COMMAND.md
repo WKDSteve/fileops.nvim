@@ -34,7 +34,7 @@ is a silent no-op. Tab-completion for path arguments resolves against the
 - Misc: `path` (clipboard), `cd` (+ explorer refresh), `help`
 - Ambient features: `auto_mkdir`, `on_hold` (line-diff preview, opt-in),
   `conflict_marks`
-- Full Lua API mirroring every subcommand (`docs/api.md`), which-key groups,
+- A Lua API for most subcommands (`docs/api.md`), which-key groups,
   per-key remappable keymaps, `:checkhealth fileops`, headless test suite
   (`TESTS/`) run in CI alongside stylua/luacheck.
 
@@ -45,7 +45,6 @@ the same tab-completion base (buffer directory), and the same
 git-aware/retry/session-compat plumbing for the five mutating subcommands
 (`rename`/`move`/`duplicate`/`copy`/`delete`). Dispatching through one
 `lib.nvim.bindings.usercmd.composer` verb with per-subcommand routes means that
-plumbing is written once in `bindings/usrcmds.lua`'s `dispatch()` function
-instead of once per command definition, and `:File help` can enumerate every
-subcommand from the same `SUBCMDS` table the router itself uses.
+plumbing is written once in `bindings/usrcmds.lua` (`dispatch()`) instead of
+once per command definition.
 

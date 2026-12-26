@@ -46,7 +46,8 @@ Two argument conventions run through every command and are worth knowing once:
   omitted, so it exists only to make a command read unambiguously.
 
 Every `[path]` and `[dest]` argument is optional. Omitting one opens a
-`ui.kit.input` prompt instead of raising an error.
+`ui.kit.input` prompt instead of raising an error (`:File lockinfo` checks the
+current file instead).
 
 ## Working on it
 
