@@ -546,9 +546,8 @@ default (`session_compat.enable`, see |fileops-config|).
 :File[!] open [target]                                    *:File-open*
   Reopen the current buffer's own path in a different window target,
   without changing which file is shown. Same `[target]` values as
-  |:File-next|; `!` skips the modified-buffer confirm the same way it
-  does there. Without a confirm, `replace` on a modified buffer cannot
-  reload it: Vim refuses (|E37|). >
+  |:File-next|; `!` skips the modified-buffer confirm; in the current window
+  it then reads the file again and discards unsaved changes. >
     :File open vsplit
     :File open tab
     :File! open
@@ -828,9 +827,9 @@ All functions are on the module table: `require("fileops")`.
 
 The file functions do not behave exactly like `:File`: they use only the
 {opts} you pass, not your `setup()` options (`next`/`prev`/`first`/`last`/
-`open` are the exception, they merge over `cycle`), and they never ask a
-question. So `delete_current()` sends to the trash unless `mode =
-"permanent"` and runs no `on_before_delete` you do not pass, and
+`open` merge over `cycle`, and `delete_current` reads `delete.mode`), and they
+never ask a question. `delete_current()` runs no `on_before_delete` you do not
+pass, and
 `rename`/`move`/`duplicate`/`copy` are not git-aware, do not resave the
 session and overwrite only with `bang`.
 

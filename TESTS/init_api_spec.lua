@@ -34,6 +34,45 @@ local function spec(H)
     config.setup({ delete = { mode = "permanent" } })
   end
 
+  -- ── delete_current follows delete.mode ───────────────────────────────────
+  do
+    local file = require("fileops.ops.file")
+    local real = file.delete_current
+    local seen = {}
+    file.delete_current = function(opts)
+      seen[#seen + 1] = opts.mode
+      return true, "stubbed"
+    end
+    H.notifications(function()
+      fileops.delete_current()
+      fileops.delete_current({ mode = "trash" })
+    end)
+    file.delete_current = real
+    eq(seen[1], "permanent", "delete_current takes the configured delete.mode")
+    eq(seen[2], "trash", "an explicit mode wins over the configured one")
+  end
+
+  -- ── :File! open reads the file again ─────────────────────────────────────
+  do
+    local dir = H.tmpdir()
+    fn.writefile({ "on disk" }, dir .. "reload.txt")
+    local hidden = vim.o.hidden
+    vim.o.hidden = false
+    H.edit(dir .. "reload.txt")
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "unsaved" })
+    local notes = H.notifications(function()
+      vim.cmd("File! open")
+    end)
+    eq(
+      vim.api.nvim_buf_get_lines(0, 0, -1, false)[1],
+      "on disk",
+      ":File! open reloads over unsaved changes"
+    )
+    ok(not H.notified(notes, "E37"), ":File! open raises no E37")
+    vim.bo.modified = false
+    vim.o.hidden = hidden
+  end
+
   -- ── the file API ─────────────────────────────────────────────────────────
   do
     local dir = H.tmpdir()

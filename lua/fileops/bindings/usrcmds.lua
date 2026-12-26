@@ -619,6 +619,8 @@ local HANDLERS = {
 
     if ctx.bang then
       copts.confirm_on_modified = false
+      -- the same file again: without "edit!" an unsaved buffer answers E37
+      copts.discard = true
     end
 
     report(cycle.open_current(copts))

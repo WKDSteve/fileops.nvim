@@ -19,17 +19,17 @@ fileops.rename(path, opts?)          -- :File rename
 fileops.move(path, opts?)            -- :File move
 fileops.duplicate(path, opts?)       -- :File duplicate
 fileops.copy(path, opts?)            -- :File copy
-fileops.delete_current(opts?)        -- :File delete
+fileops.delete_current(opts?)        -- :File delete (opts.mode, else the configured delete.mode)
 fileops.cd_here(opts?)               -- :File cd
 ```
 
 See [Command reference](commands.md) for the behaviour of each subcommand. The
 file functions do not behave exactly like it: they use only the `opts` you
-pass, not your `setup()` options (`next`/`prev`/`first`/`last`/`open` are the
-exception, they merge over `cycle`), and they never ask a question.
+pass, not your `setup()` options (the exceptions: `next`/`prev`/`first`/`last`/`open`
+merge over `cycle`, and `delete_current` reads `delete.mode`), and they never ask a question.
 
-- `delete_current(opts)` sends to the trash unless `opts.mode = "permanent"`,
-  whatever `delete.mode` says, and does not run `delete.on_before_delete`
+- `delete_current(opts)` takes `opts.mode`, and without one your `delete.mode`
+  (default: the trash). It does not run `delete.on_before_delete`
   unless you pass it. It refuses a modified buffer unless `opts.force`.
 - `rename`/`move`/`duplicate`/`copy` are not git-aware, do not resave the
   session and overwrite only with `opts.bang`, unless you pass `git_aware`,

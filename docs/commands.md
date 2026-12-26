@@ -219,8 +219,7 @@ and `!` behaviour as `next`/`prev`.
 Reopen the current buffer's own path in a different window target, without
 changing which file is shown — e.g. pop the file you're already editing into
 a vertical split or a new tab. Same `[target]` values as `next`/`prev`; `!`
-skips the modified-buffer confirm the same way it does there. Without a
-confirm, `replace` on a modified buffer cannot reload it: Vim refuses (`E37`).
+skips the modified-buffer confirm; in the current window it then reads the file again and discards unsaved changes.
 
 ```
 :File open vsplit        → current file, in a vertical split

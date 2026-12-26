@@ -177,10 +177,13 @@ function M.copy(new_path, opts)
   return require("fileops.util.notify").report(require("fileops.ops.file").copy(new_path, opts))
 end
 
----Delete the current file from disk and close the buffer.
+---Delete the current file from disk and close the buffer. Without `opts.mode` the configured `delete.mode` applies,
+---as for `:File delete`.
 ---@param opts? { force?: boolean, mode?: "trash"|"permanent", on_before_delete?: (fun(path: string): boolean|nil) }
 ---@return boolean ok
 function M.delete_current(opts)
+  local delete = require("fileops.config").get().delete or {}
+  opts = vim.tbl_extend("force", { mode = delete.mode }, opts or {})
   return require("fileops.util.notify").report(require("fileops.ops.file").delete_current(opts))
 end
 

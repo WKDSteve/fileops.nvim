@@ -267,7 +267,7 @@ function M.open_path(path, opts)
 
   if target == "replace" then
     local old = bufnr
-    local ok, err = pcall(excmd.with_path, "edit", path)
+    local ok, err = pcall(excmd.with_path, "edit", path, { bang = opts.discard })
     if not ok then
       return false, "open failed: " .. tostring(err)
     end
@@ -277,7 +277,7 @@ function M.open_path(path, opts)
     end
     return true, nil
   elseif target == "current" then
-    local ok, err = pcall(excmd.with_path, "edit", path)
+    local ok, err = pcall(excmd.with_path, "edit", path, { bang = opts.discard })
     if not ok then
       return false, "open failed: " .. tostring(err)
     end
