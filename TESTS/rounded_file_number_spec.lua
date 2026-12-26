@@ -86,14 +86,15 @@ local function spec(H)
   H.edit(dir .. "a.txt")
 
   local real_lstat, real_fstat = uv.fs_lstat, uv.fs_fstat
-  local second = { sec = 1, nsec = 0 }
-  ---A git mv that fails, with the number of the placeholder rounded. `other`: somebody else's empty file has taken
-  ---the name meanwhile, with the same rounded number.
-  local function failing(other)
-    local replaced = false
+  local early = { sec = 1, nsec = 0 }
+  ---A git mv that fails, with the number of the placeholder rounded. After it `changed` of the file at the name is
+  ---another time: "mtime" for somebody else's empty file with the same rounded number, "birthtime" for what a move
+  ---does on NTFS.
+  local function failing(changed)
+    local after = false
     with(git, {
       mv = function()
-        replaced = other
+        after = true
         return false, "index.lock exists"
       end,
     }, function()
@@ -109,8 +110,8 @@ local function spec(H)
           local st, err, code = real_lstat(path)
           if st and path:match("b%.txt$") then
             st.ino = BIG
-            if replaced then
-              st.birthtime = second
+            if after then
+              st[changed] = early
             end
           end
           return st, err, code
@@ -122,13 +123,11 @@ local function spec(H)
     end)
   end
 
-  failing(true)
+  failing("mtime")
   ok(real_lstat(dir .. "b.txt"), "git mv fails: the empty file of somebody else stays")
   fn.delete(dir .. "b.txt")
-  if pcall(require, "lib.nvim.fs.same_file") then
-    failing(false)
-    eq(real_lstat(dir .. "b.txt"), nil, "git mv fails: the own placeholder is removed")
-  end
+  failing("birthtime")
+  eq(real_lstat(dir .. "b.txt"), nil, "git mv fails: the own placeholder is removed")
 end
 
 return function(H)
