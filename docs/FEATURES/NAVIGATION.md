@@ -40,8 +40,8 @@ carries neither. After that it shows the preview and the dialog of
 `:File bulk rename`. `delete_force` is the `!`: on a modified buffer the plain `delete` key asks
 first, like `:File delete`, and `delete_force` deletes without the question.
 
-- **Module:** `bindings/keymaps.lua` (`attach_actions`,
-  `attach_cycle_filtered`, `bind`)
+- **Module:** `bindings/keymaps.lua` (`M.setup`, `filtered_fn`,
+  `bulk_rename`, `delete_fn`)
 - **Config:** `opts.keymaps.lhs.{path,cd,info,lockinfo,bulk_rename,delete_force,next_filtered,prev_filtered}`
 - **Tests:** `TESTS/config_spec.lua` pins that none of them has a default
 - **Config:** `opts.cycle.*` (`open_target`, `root`, `wrap`,

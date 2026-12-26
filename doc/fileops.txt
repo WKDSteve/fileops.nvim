@@ -104,6 +104,10 @@ packer.nvim / pckr.nvim: >lua
       warn_only = true,
       git_cmd   = "git",
     },
+    retry = {
+      attempts   = 6,   -- total tries incl. the first; 1 on non-Windows
+      backoff_ms = 60,  -- doubles each round
+    },
     integrations = {
       ui_menu = true,
     },
@@ -947,14 +951,19 @@ Checks:
                               command and the keymap
     bindings/cd.lua          `:File cd` and the cd keymap (cd.scope,
                               cd.refresh_explorers)
+    bindings/delete_confirm.lua  unsaved-changes question + delete, shared by
+                              the command and the delete keys
     bindings/autocmds.lua    auto_mkdir/on_hold/conflict_marks/gitsuite_events
                               registration
+    integrations/            context-menu entries, filetree.nvim assets
     health.lua               checkhealth provider
     util/
       notify.lua             "[fileops] " notifier; soft lib.nvim.notify use
       git.lua                argv-only git helpers for the git_aware feature
       entries.lua            entries of a folder, read under exactly its name
       excmd.lua              file-taking Ex commands run on the path as given
+      origin.lua             the buffer/window a prompt was opened for
+      rebuffer.lua           other buffers of a moved file
     ops/
       cycle.lua              directory listing, navigate, open_path, jump_edge
       file.lua               create/rename/move/duplicate/copy/delete/touch/info/…
@@ -962,6 +971,7 @@ Checks:
     features/
       on_hold.lua            ambient CursorHold line-diff preview
       conflict_marks.lua     conflict-marker highlighting
+      save_prompt.lua        `:File save`: ask for name and folder
 
   docs/BINDINGS.md           Cheatsheet of every keymap/usrcmd/autocmd
   TESTS/                Headless spec suite

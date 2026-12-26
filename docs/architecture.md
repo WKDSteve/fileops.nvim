@@ -16,7 +16,13 @@ lua/fileops/
                           cd.refresh_explorers)
     keymaps.lua           Per-key configurable keymap registrations (the
                            which-key group labels are a field of the spec)
-    autocmds.lua           auto_mkdir/on_hold/conflict_marks registration
+    delete_confirm.lua    Unsaved-changes question + delete, shared by the
+                          command and the delete keys
+    autocmds.lua           auto_mkdir/on_hold/conflict_marks/gitsuite_events
+                          registration
+  integrations/
+    menu.lua               Context-menu entries
+    filetree_assets.lua    Orphaned-assets question (filetree.nvim)
   health.lua             :checkhealth fileops
   util/
     notify.lua            "[fileops] " prefixed notifier; upgrades to
@@ -28,6 +34,8 @@ lua/fileops/
                            (nvim_cmd with magic.file = false), so an already
                            resolved path is not expanded a second time; cd into
                            exactly the folder given
+    origin.lua             The buffer/window a prompt was opened for
+    rebuffer.lua           Re-points other buffers of a renamed/moved file
   ops/
     cycle.lua              Directory listing, indexing, navigation, open_path,
                             jump_edge (first/last)
@@ -37,11 +45,12 @@ lua/fileops/
   features/
     on_hold.lua             Ambient CursorHold line-diff preview
     conflict_marks.lua      Conflict-marker highlighting
+    save_prompt.lua         `:File save`: ask for name and folder
 plugin/
   fileops.lua        Load guard
 docs/
   BINDINGS.md             Cheatsheet of every keymap, user command, autocmd
-  TESTS/                  Headless spec suite (see TESTS/README.md)
+TESTS/                    Headless spec suite (see TESTS/README.md)
 ```
 
 File operations use `vim.uv` (libuv) — no shell, no injection risk, fully
