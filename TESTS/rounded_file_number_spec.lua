@@ -86,33 +86,30 @@ local function spec(H)
   H.edit(dir .. "a.txt")
 
   local real_lstat, real_fstat = uv.fs_lstat, uv.fs_fstat
-  local early = { sec = 1, nsec = 0 }
-  ---A git mv that fails, with the number of the placeholder rounded. After it `changed` of the file at the name is
-  ---another time: "mtime" for somebody else's empty file with the same rounded number, "birthtime" for what a move
-  ---does on NTFS.
-  local function failing(changed)
-    local after = false
+  local function rounded(st)
+    if st then
+      st.ino, st.birthtime, st.mtime = BIG, { sec = 1, nsec = 0 }, { sec = 2, nsec = 0 }
+    end
+    return st
+  end
+  ---A git mv that fails; `meanwhile` happens at the name before. Numbers and times are all one: they cannot tell.
+  local function failing(meanwhile)
     with(git, {
-      mv = function()
-        after = true
+      mv = function(_, new)
+        if meanwhile then
+          meanwhile(new)
+        end
         return false, "index.lock exists"
       end,
     }, function()
       with(uv, {
         fs_fstat = function(fd)
-          local st = real_fstat(fd)
-          if st then
-            st.ino = BIG
-          end
-          return st
+          return rounded(real_fstat(fd))
         end,
         fs_lstat = function(path)
           local st, err, code = real_lstat(path)
-          if st and path:match("b%.txt$") then
-            st.ino = BIG
-            if after then
-              st[changed] = early
-            end
+          if path:match("b%.txt$") then
+            st = rounded(st)
           end
           return st, err, code
         end,
@@ -122,12 +119,25 @@ local function spec(H)
       end)
     end)
   end
+  local b = dir .. "b.txt"
 
-  failing("mtime")
-  ok(real_lstat(dir .. "b.txt"), "git mv fails: the empty file of somebody else stays")
-  fn.delete(dir .. "b.txt")
-  failing("birthtime")
-  eq(real_lstat(dir .. "b.txt"), nil, "git mv fails: the own placeholder is removed")
+  failing(function(new)
+    fn.delete(new)
+    H.write_file(new, "")
+  end)
+  ok(real_lstat(b), "git mv fails: the empty file of somebody else stays")
+  fn.delete(b)
+
+  local size
+  failing(function(new)
+    size = real_lstat(new).size
+    H.write_file(new, ("x"):rep(size))
+  end)
+  eq(real_lstat(b) and real_lstat(b).size, size, "git mv fails: a file of the same size stays")
+  fn.delete(b)
+
+  failing()
+  eq(real_lstat(b), nil, "git mv fails: the own placeholder is removed")
 end
 
 return function(H)
