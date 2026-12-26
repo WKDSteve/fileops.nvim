@@ -551,10 +551,32 @@ local function failed(what, err, abs)
 end
 
 ---@internal
+---Whether `path` still is the placeholder that holds a name, told by the text
+---written into it. File numbers and times cannot tell: Windows' numbers are
+---often rounded, files made right after each other agree in every time, and what
+---is moved onto the name inherits its creation time (NTFS).
+---@param path string
+---@param mark string
+---@return boolean
+local function holds(path, mark)
+  local st = uv.fs_lstat(path)
+  if not st or st.type ~= "file" or st.size ~= #mark then
+    return false
+  end
+  local fd = uv.fs_open(path, "r", 0)
+  if not fd then
+    return false
+  end
+  local text = uv.fs_read(fd, #mark, 0)
+  uv.fs_close(fd)
+  return text == mark
+end
+
+---@internal
 ---`git mv -f`, but only to a name that is free. git replaces what is there
----with `-f`, and what turned up since `refusal` looked would be gone. So an
----empty file, made exclusively, holds the name before git starts, and git
----replaces that one.
+---with `-f`, and what turned up since `refusal` looked would be gone. So a
+---file made exclusively holds the name before git starts, and git replaces
+---that one.
 ---@param old string
 ---@param abs string
 ---@param git_cmd string|nil
@@ -565,16 +587,21 @@ local function git_mv_new(old, abs, git_cmd)
   if not fd then
     return false, err
   end
-  local held = uv.fs_fstat(fd)
+  local mark = ("fileops placeholder %d %d\n"):format(uv.os_getpid(), uv.hrtime())
+  local written, write_err = uv.fs_write(fd, mark, 0)
   uv.fs_close(fd)
+  -- without its mark the placeholder could not be told apart and would stay behind
+  if written ~= #mark then
+    uv.fs_unlink(abs)
+    return false, write_err or "the name could not be held: " .. abs
+  end
 
   local ok, git_err = git.mv(old, abs, git_cmd)
   if ok then
     return true, nil
   end
   -- Free the name again, unless something else has it by now.
-  local now = uv.fs_lstat(abs)
-  if now and held and now.ino == held.ino and now.dev == held.dev and now.size == 0 then
+  if holds(abs, mark) then
     uv.fs_unlink(abs)
   end
   return false, git_err
