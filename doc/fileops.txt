@@ -243,8 +243,8 @@ retry.attempts ~
   How many times |:File-rename|/|:File-move|/|:File-duplicate|/|:File-copy|/
   |:File-delete| try a filesystem op that failed with a transient sharing
   violation (`EBUSY`/`EPERM`/`EACCES`), counting the first attempt (delete
-  only with `delete.mode = "permanent"`; `git mv`/`git rm` are not retried). On
-  Windows those codes usually mean another process has the file open for a
+  only with `delete.mode = "permanent"`; `git mv`/`git rm` are not retried).
+  On Windows those codes usually mean another process has the file open for a
   moment (antivirus, search indexer, OneDrive, a directory watcher) and the
   op succeeds a few hundred milliseconds later; on other platforms they mean
   what they say, so retrying is pointless there.
