@@ -26,11 +26,12 @@ fileops.cd_here(opts?)               -- :File cd
 See [Command reference](commands.md) for the behaviour of each subcommand. The
 file functions do not behave exactly like it: they use only the `opts` you
 pass, not your `setup()` options (the exceptions: `next`/`prev`/`first`/`last`/`open`
-merge over `cycle`, and `delete_current` reads `delete.mode`), and they never ask a question.
+merge over `cycle`, and `delete_current` reads `delete.mode` and
+`delete.on_before_delete`), and they never ask a question.
 
 - `delete_current(opts)` takes `opts.mode`, and without one your `delete.mode`
-  (default: the trash). It does not run `delete.on_before_delete`
-  unless you pass it. It refuses a modified buffer unless `opts.force`.
+  (default: the trash). Your `delete.on_before_delete` can veto it, as for
+  `:File delete`; a hook passed in `opts` takes its place. It refuses a modified buffer unless `opts.force`.
 - `rename`/`move`/`duplicate`/`copy` are not git-aware, do not resave the
   session and overwrite only with `opts.bang`, unless you pass `git_aware`,
   `session_compat` and so on.

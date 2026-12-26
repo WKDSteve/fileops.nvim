@@ -52,6 +52,44 @@ local function spec(H)
     eq(seen[2], "trash", "an explicit mode wins over the configured one")
   end
 
+  -- ── ... and asks the configured veto, also when it deletes permanently ────
+  do
+    local dir = H.tmpdir()
+    local victim = dir .. "kept.txt"
+    H.write_file(victim, "keep")
+    H.edit(victim)
+    local asked = {}
+    config.setup({
+      delete = {
+        mode = "permanent",
+        on_before_delete = function(p)
+          asked[#asked + 1] = p
+          return false
+        end,
+      },
+    })
+    local deleted
+    H.notifications(function()
+      deleted = fileops.delete_current()
+    end)
+    eq(deleted, false, "the configured hook vetoes delete_current")
+    eq(#asked, 1, "asked once")
+    eq(fn.filereadable(victim), 1, "and the file is still there")
+
+    local own = 0
+    H.notifications(function()
+      deleted = fileops.delete_current({
+        on_before_delete = function()
+          own = own + 1
+        end,
+      })
+    end)
+    eq(deleted, true, "a hook passed in the call takes the place of the configured one")
+    eq(own, 1, "and it was asked")
+    eq(#asked, 1, "the configured one not again")
+    config.setup({ delete = { mode = "permanent" } })
+  end
+
   -- ── ... but never empties a buffer that has no file yet ───────────────────
   do
     local dir = H.tmpdir()

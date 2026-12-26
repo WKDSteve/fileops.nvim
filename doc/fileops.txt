@@ -219,8 +219,8 @@ delete.mode ~
 
 delete.on_before_delete ~
   `fun(path: string): boolean|nil` called right before a file is deleted by
-  |:File-delete| or a delete keymap (`fileops.delete_current()` only takes the
-  one in its own {opts}); return `false` to abort
+  |:File-delete|, a delete keymap or `fileops.delete_current()` (there, one in
+  its own {opts} takes its place); return `false` to abort
   (nothing is deleted, the buffer is untouched). Useful for a git-tracked-file
   warning. Default: `nil`.
 
@@ -827,9 +827,8 @@ All functions are on the module table: `require("fileops")`.
 
 The file functions do not behave exactly like `:File`: they use only the
 {opts} you pass, not your `setup()` options (`next`/`prev`/`first`/`last`/
-`open` merge over `cycle`, and `delete_current` reads `delete.mode`), and they
-never ask a question. `delete_current()` runs no `on_before_delete` you do not
-pass, and
+`open` merge over `cycle`, and `delete_current` reads `delete.mode` and
+`delete.on_before_delete`), and they never ask a question.
 `rename`/`move`/`duplicate`/`copy` are not git-aware, do not resave the
 session and overwrite only with `bang`.
 
