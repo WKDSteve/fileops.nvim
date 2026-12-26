@@ -121,6 +121,7 @@ return {
     title = "The right-click menu has a File fly-out with the operations",
     docs = "docs/FEATURES/INTEGRATIONS.md",
   },
+  -- No sheet: keymaps_spec checks the labels against a stand-in for which-key.
   {
     id = "fileops.which-key",
     title = "The <leader>n and <leader>p groups carry their labels in which-key",
