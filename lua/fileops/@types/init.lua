@@ -14,6 +14,7 @@
 ---@field follow_symlinks?     boolean              Resolve symlinks for comparisons.
 ---@field root?                FileOps.CycleRoot    Which directory to list; the "_recursive" variants also walk subdirectories (symlinked dirs are never descended into).
 ---@field confirm_on_modified? boolean              Prompt when current buffer is modified.
+---@field discard?             boolean              Read the file again over unsaved changes (":File! open").
 ---@field case_insensitive?    boolean              Sort and compare paths case-insensitively.
 ---@field pattern?             string|nil           Glob filter (e.g. "*.lua") applied to file names; matched via `vim.fn.glob2regpat`. Default: nil (no filter).
 

@@ -265,9 +265,12 @@ function M.open_path(path, opts)
     return true, nil
   end
 
+  -- "edit!" throws the buffer's text away: only where there is a file to read it back from
+  local discard = opts.discard and fn.filereadable(path) == 1
+
   if target == "replace" then
     local old = bufnr
-    local ok, err = pcall(excmd.with_path, "edit", path, { bang = opts.discard })
+    local ok, err = pcall(excmd.with_path, "edit", path, { bang = discard })
     if not ok then
       return false, "open failed: " .. tostring(err)
     end
@@ -277,7 +280,7 @@ function M.open_path(path, opts)
     end
     return true, nil
   elseif target == "current" then
-    local ok, err = pcall(excmd.with_path, "edit", path, { bang = opts.discard })
+    local ok, err = pcall(excmd.with_path, "edit", path, { bang = discard })
     if not ok then
       return false, "open failed: " .. tostring(err)
     end

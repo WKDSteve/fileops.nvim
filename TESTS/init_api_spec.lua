@@ -52,6 +52,22 @@ local function spec(H)
     eq(seen[2], "trash", "an explicit mode wins over the configured one")
   end
 
+  -- ── ... but never empties a buffer that has no file yet ───────────────────
+  do
+    local dir = H.tmpdir()
+    H.edit(dir .. "new.txt")
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "typed, never written" })
+    H.notifications(function()
+      pcall(vim.cmd, "File! open")
+    end)
+    eq(
+      vim.api.nvim_buf_get_lines(0, 0, -1, false)[1],
+      "typed, never written",
+      "the unwritten text stays"
+    )
+    vim.cmd("bwipeout!")
+  end
+
   -- ── :File! open reads the file again ─────────────────────────────────────
   do
     local dir = H.tmpdir()
