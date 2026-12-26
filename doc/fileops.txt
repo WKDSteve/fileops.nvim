@@ -242,7 +242,8 @@ git_aware.git_cmd ~
 retry.attempts ~
   How many times |:File-rename|/|:File-move|/|:File-duplicate|/|:File-copy|/
   |:File-delete| try a filesystem op that failed with a transient sharing
-  violation (`EBUSY`/`EPERM`/`EACCES`), counting the first attempt. On
+  violation (`EBUSY`/`EPERM`/`EACCES`), counting the first attempt (delete
+  only with `delete.mode = "permanent"`; `git mv`/`git rm` are not retried). On
   Windows those codes usually mean another process has the file open for a
   moment (antivirus, search indexer, OneDrive, a directory watcher) and the
   op succeeds a few hundred milliseconds later; on other platforms they mean
@@ -503,8 +504,9 @@ default (`session_compat.enable`, see |fileops-config|).
   changes, plain `:File delete` asks first (ui.kit.confirm) instead of just
   refusing — decline or leave it unanswered and nothing is deleted; `!`
   skips the prompt and deletes + force-closes directly. If
-  `delete.on_before_delete` is set, it runs first and can abort the
-  deletion by returning `false`. >
+  `delete.on_before_delete` is set, it runs after that question and before
+  anything touches the disk, and can abort the deletion by returning
+  `false`. >
     :File delete
     :File delete %     → identical
     :File! delete      → delete + force-close a modified buffer, no prompt
@@ -545,7 +547,8 @@ default (`session_compat.enable`, see |fileops-config|).
   Reopen the current buffer's own path in a different window target,
   without changing which file is shown. Same `[target]` values as
   |:File-next|; `!` skips the modified-buffer confirm the same way it
-  does there. >
+  does there. Without a confirm, `replace` on a modified buffer cannot
+  reload it: Vim refuses (|E37|). >
     :File open vsplit
     :File open tab
     :File! open
@@ -598,7 +601,8 @@ default (`session_compat.enable`, see |fileops-config|).
 
 :File[!] bulk rename {pattern} {replacement}              *:File-bulk-rename*
   Batch-rename every regular file directly inside the current buffer's
-  directory (no recursion, dot-files left out) whose name changes under
+  directory (no recursion; dot-files and symlinks left out) whose name changes
+  under
   `name:gsub(pattern, replacement)` — a Lua pattern, not a glob, applied to
   the file name only. Files the pattern doesn't match, or that `gsub` leaves
   unchanged, are left alone.
@@ -636,8 +640,8 @@ default (`session_compat.enable`, see |fileops-config|).
 <
 
 :File help                                                *:File-help*
-  Show a short usage overview for every subcommand directly in the command
-  line, without opening this helpfile.
+  Show a short usage overview of every subcommand as a notification, without
+  opening this helpfile.
 
 ------------------------------------------------------------------------------
 5.2 Navigation targets                                       *fileops-targets*
@@ -773,7 +777,9 @@ User FileopsChanged ~
   Fired on every op that changes the file tree (`new`, `write`, `saveas`,
   `writeto`, `mkdir`, `touch`, `rename`, `move`, `duplicate`, `copy`,
   `delete`), so any plugin or user config can react — not just the two tree
-  explorers fileops.nvim knows about directly. >lua
+  explorers fileops.nvim knows about directly. `write` reports the action
+  `"new"`; the gitsuite.nvim events add `"git-checkout"` and
+  `"git-conflict-resolved"`. >lua
     vim.api.nvim_create_autocmd("User", {
       pattern = "FileopsChanged",
       callback = function(ev)
@@ -820,8 +826,13 @@ spec in `bindings/keymaps.lua`.
 
 All functions are on the module table: `require("fileops")`.
 
-The file operations here do not read `delete.*`, `git_aware.*` or `retry.*`
-from |fileops-config|: pass what you need in {opts}.
+The file functions do not behave exactly like `:File`: they use only the
+{opts} you pass, not your `setup()` options (`next`/`prev`/`first`/`last`/
+`open` are the exception, they merge over `cycle`), and they never ask a
+question. So `delete_current()` sends to the trash unless `mode =
+"permanent"` and runs no `on_before_delete` you do not pass, and
+`rename`/`move`/`duplicate`/`copy` are not git-aware, do not resave the
+session and overwrite only with `bang`.
 
 setup({opts})                                            *fileops.setup()*
   Configure and activate. Idempotent (subsequent calls are no-ops).
@@ -882,7 +893,8 @@ diagnose_lock({cb}, {path})                    *fileops.diagnose_lock()*
 
 cd_here({opts})                                      *fileops.cd_here()*
   Change directory to the buffer's directory and refresh open explorers.
-  {opts}: `{ scope?: "lcd"|"cd"|"tcd", refresh?: boolean }`.
+  {opts}: `{ scope?: "lcd"|"cd"|"tcd", refresh?: boolean }`. {scope} defaults
+  to `"lcd"`; `cd.*` is ignored.
 
 ==============================================================================
 10. TAB COMPLETION                                         *fileops-completion*
@@ -918,6 +930,7 @@ Checks:
   - `gitsigns.nvim` found (optional; on_hold prefers its inline preview)
   - `gitsuite.nvim` and `filetree.nvim` found (both optional)
   - Options the last `setup()` call rejected
+  - the tools declared for `:Lib deps` and the `:File` routes
 
 ==============================================================================
 12. ARCHITECTURE                                        *fileops-architecture*
