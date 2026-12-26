@@ -18,8 +18,9 @@ local function spec(H)
       saved[name], tbl[name] = tbl[name], stub
     end
     local called, err = pcall(body)
-    for name, real in pairs(saved) do
-      tbl[name] = real
+    -- over `stubs`: an entry that was not there before is nil again, too
+    for name in pairs(stubs) do
+      tbl[name] = saved[name]
     end
     if not called then
       error(err, 0)
@@ -138,6 +139,42 @@ local function spec(H)
 
   failing()
   eq(real_lstat(b), nil, "git mv fails: the own placeholder is removed")
+
+  -- an asset that was offered for deletion, and another file moved to its path
+  -- while the question was open: all but the change time agree
+  local asset = dir .. "shot.png"
+  H.write_file(asset, "x")
+  local changed = { sec = 1, nsec = 0 }
+  local offered
+  with(package.loaded, {
+    ["filetree.refs"] = {
+      outgoing_assets_mode = function()
+        return "auto"
+      end,
+      outgoing_assets = function(_, _, cb)
+        cb({ { resolved = asset, is_asset = true, still_referenced = false } })
+      end,
+    },
+  }, function()
+    with(uv, {
+      fs_lstat = function(path)
+        local st, err, code = real_lstat(path)
+        if st then
+          st = rounded(st)
+          st.ctime = changed
+        end
+        return st, err, code
+      end,
+    }, function()
+      require("fileops.integrations.filetree_assets").confirm(dir .. "note.md", function(approved)
+        offered = approved and approved[1]
+      end)
+      ok(offered, "asset: offered")
+      eq((offered.fileops_unchanged()), true, "asset: still the one that was offered")
+      changed = { sec = 3, nsec = 0 }
+      eq((offered.fileops_unchanged()), false, "asset: another file at the path")
+    end)
+  end)
 end
 
 return function(H)

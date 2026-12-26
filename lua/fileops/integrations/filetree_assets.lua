@@ -83,7 +83,9 @@ end
 ---@internal
 ---What lies at `path` and where it leads, nil when it cannot be looked at.
 ---`lstat`, so a symlink answers for itself; `realpath`, so that a folder on the
----way turned into a link shows too.
+---way turned into a link shows too. With the change time: another file that was
+---moved to the path can agree in everything else, as the file number is often
+---rounded (Windows) and files made right after each other share their times.
 ---@param path string
 ---@return table|nil
 local function identity(path)
@@ -98,6 +100,7 @@ local function identity(path)
     ino = stat.ino,
     size = stat.size,
     mtime = stat.mtime,
+    ctime = stat.ctime,
     birthtime = stat.birthtime,
     real = real,
   }
