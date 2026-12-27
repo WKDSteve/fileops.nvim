@@ -129,7 +129,7 @@ were. An existing destination without `!` asks first instead of failing;
 
 Copy the current file to `{dest}` and open the copy. An existing
 destination without `!` asks first instead of failing; `!` overwrites
-directly.
+directly. A destination open with unsaved changes is refused, with `!` too.
 
 ```
 :File duplicate backup.lua
@@ -140,7 +140,8 @@ directly.
 
 Copy the current file to `{dest}` using libuv, like `duplicate`, but without
 opening the copy afterwards. An existing destination without `!` asks first
-instead of failing; `!` overwrites directly.
+instead of failing; `!` overwrites directly. A destination open with unsaved
+changes is refused, with `!` too.
 
 ```
 :File copy backup.lua

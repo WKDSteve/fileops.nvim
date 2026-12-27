@@ -487,7 +487,8 @@ default (`session_compat.enable`, see |fileops-config|).
 :File[!] duplicate [%] [dest]                             *:File-duplicate*
   Copy the current file to `{dest}` using libuv and open the copy. Creates
   parent directories. An existing destination without `!` asks first
-  instead of failing; `!` overwrites directly. >
+  instead of failing; `!` overwrites directly. A destination open with
+  unsaved changes is refused, with `!` too. >
     :File duplicate backup.lua
     :File! duplicate % backup.lua
 <
@@ -496,7 +497,8 @@ default (`session_compat.enable`, see |fileops-config|).
   Copy the current file to `{dest}` using libuv, like |:File-duplicate|, but
   without opening the copy afterwards. Creates parent directories. An
   existing destination without `!` asks first instead of failing; `!`
-  overwrites directly. >
+  overwrites directly. A destination open with unsaved changes is refused,
+  with `!` too. >
     :File copy backup.lua
     :File! copy % backup.lua
 <
