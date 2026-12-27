@@ -357,8 +357,16 @@ function M.edit_new(path, opts)
   end
   -- Refused before the buffer takes the name: afterwards it would stand there
   -- under the name of a file it has nothing to do with.
-  if opts.write and not opts.bang and uv.fs_lstat(abs) then
-    return false, "write failed: destination already exists (use ! to overwrite): " .. abs
+  if opts.write then
+    if fn.isdirectory(abs) == 1 then
+      return false, "write failed: destination is a directory: " .. abs
+    end
+    if not opts.bang and uv.fs_lstat(abs) then
+      return false, "write failed: destination already exists (use ! to overwrite): " .. abs
+    end
+    if not opts.bang and vim.bo.readonly then
+      return false, "write failed: 'readonly' option is set (use ! to override): " .. abs
+    end
   end
   local pok, perr = M.ensure_parent(abs)
   if not pok then
