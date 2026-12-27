@@ -46,7 +46,8 @@ in the message.
 Copies the current file to a new path via libuv. `duplicate` opens the copy
 afterwards; `copy` is the silent counterpart (same validation and copy path,
 just `opts.open` forced off). Both accept `!` to overwrite an existing
-destination and share the same retry budget as rename/move.
+destination and share the same retry budget as rename/move. A destination open
+with unsaved changes is refused, with `!` too.
 
 Without `!` nothing is replaced, also not a file that turns up while the
 operation runs; the same goes for rename, move and the bulk rename. It takes a
