@@ -594,6 +594,95 @@ local function spec(H)
     require("fileops.config").setup({ delete = { mode = "permanent" } })
   end
 
+  -- git is asked before the trash program: what changes while it answers stays, too
+  do
+    require("fileops.config").setup({ delete = { mode = "trash" }, git_aware = { enable = true } })
+    local victim, paths = fixture({ "during_git.png" })
+    engine("auto", candidates(paths))
+
+    local git = require("fileops.util.git")
+    local is_tracked_async = git.is_tracked_async
+    git.is_tracked_async = function(path, cb)
+      if vim.fs.basename(path) == "during_git.png" then
+        H.write_file(paths[1], "rewritten while git was asked")
+      end
+      cb(false)
+    end
+    local trashed = {}
+    local restore = H.stub("lib.nvim.fs.trash", {
+      trash = function(path, cb)
+        trashed[#trashed + 1] = vim.fn.fnamemodify(path, ":t")
+        vim.fn.delete(path)
+        cb(true, nil)
+      end,
+    })
+
+    local seen = H.notifications(function()
+      vim.cmd("File delete")
+      vim.wait(1000, function()
+        return vim.fn.filereadable(victim) == 0
+      end)
+      vim.wait(200)
+    end)
+    restore()
+    git.is_tracked_async = is_tracked_async
+
+    eq(table.concat(trashed, ","), "note.md", "during git: only the note went to the trash")
+    eq(vim.fn.filereadable(paths[1]), 1, "during git: the changed asset stays")
+    ok(
+      H.notified(seen, "asset left in place, it changed after it was checked"),
+      "during git: it is named"
+    )
+    ok(not H.notified(seen, "not deleted:"), "during git: a kept one is no failure")
+    cleanup_stubs()
+    require("fileops.config").setup({
+      delete = { mode = "permanent" },
+      git_aware = { enable = false },
+    })
+  end
+
+  -- the same with one program for all of them, from the question to the delete
+  do
+    require("fileops.config").setup({ delete = { mode = "trash" } })
+    local victim, paths = fixture({ "one.png", "rewritten.png", "two.png" })
+    engine("auto", candidates(paths))
+
+    local pending, given = nil, {}
+    local restore = H.stub("lib.nvim.fs.trash", {
+      trash = function(_path, cb)
+        pending = cb -- the note: answered below
+      end,
+      trash_many = function(list, cb)
+        local results = {}
+        for i, path in ipairs(list) do
+          given[i] = vim.fn.fnamemodify(path, ":t")
+          results[i] = { ok = true }
+        end
+        cb(results)
+      end,
+    })
+
+    vim.cmd("File delete")
+    ok(pending ~= nil, "one program: the trash program was started for the note")
+    H.write_file(paths[2], "rewritten while the note went to the trash")
+    vim.fn.delete(victim)
+    pending(true, nil)
+    vim.wait(1000, function()
+      return #given > 0
+    end)
+    vim.wait(200)
+    restore()
+
+    eq(
+      table.concat(given, ","),
+      "one.png,two.png",
+      "one program: the rewritten one is not handed over"
+    )
+    eq(vim.fn.filereadable(paths[2]), 1, "one program: it stays")
+    cleanup_stubs()
+    require("fileops.config").setup({ delete = { mode = "permanent" } })
+  end
+
   -- one trash program for all of them: what is handed to it was looked at just before
   do
     local dir = H.tmpdir()

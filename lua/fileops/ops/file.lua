@@ -1017,8 +1017,10 @@ end
 ---Windows, half a second and more) no longer blocks the editor. Without
 ---`cb`, or for a permanent delete, it runs synchronously and returns the
 ---result (and also hands it to `cb`, when given).
----@param opts { mode?: "trash"|"permanent", git_aware?: boolean, git_warn_only?: boolean, git_cmd?: string, retry?: FileOps.RetryConfig }
----@param cb? fun(ok: boolean, msg: string)
+---`opts.keep(path)` is asked right before the disk is touched, after git was asked: true leaves the path where it is
+---(`ok` false, no `msg`).
+---@param opts { mode?: "trash"|"permanent", git_aware?: boolean, git_warn_only?: boolean, git_cmd?: string, retry?: FileOps.RetryConfig, keep?: fun(path: string): boolean }
+---@param cb? fun(ok: boolean, msg: string|nil)
 ---@return boolean|nil ok, string|nil msg  nil when the result goes to `cb` later
 local function delete_path_from_disk(path, opts, cb)
   -- Anything other than the literal "permanent" degrades to the documented
@@ -1060,6 +1062,9 @@ local function delete_path_from_disk(path, opts, cb)
       end
     end
     local function start_trash()
+      if opts.keep and opts.keep(path) then
+        return cb(false, nil)
+      end
       local lib_trash = require("lib.nvim.fs.trash")
       lib_trash.trash(path, function(t_ok, t_err, res)
         -- a lib.nvim that is older says neither why nor how to go on: then it is a plain failure
@@ -1097,6 +1102,13 @@ local function delete_path_from_disk(path, opts, cb)
   tracked = opts.git_aware and git.is_tracked(path, opts.git_cmd) or false
   local ropts = retry_opts(path, opts.retry)
   local res
+
+  if opts.keep and opts.keep(path) then
+    if cb then
+      cb(false, nil)
+    end
+    return false, nil
+  end
 
   if trash then
     ok, err, res = require("lib.nvim.fs.trash").trash_blocking(path)
@@ -1424,11 +1436,19 @@ function M.delete_paths_async(paths, opts, cb)
     if not todo[n] then
       return cb(results)
     end
-    if kept(todo[n], index[n]) then
-      return step()
+    -- not asked here: `git ls-files` runs before the delete, and the path can change while it does
+    local was_kept = false
+    local one = opts
+    if opts.keep then
+      one = vim.tbl_extend("force", opts, {
+        keep = function(path)
+          was_kept = opts.keep(path) == true
+          return was_kept
+        end,
+      })
     end
-    M.delete_path_async(todo[n], opts, function(ok, msg)
-      results[index[n]] = { ok = ok, msg = msg }
+    M.delete_path_async(todo[n], one, function(ok, msg)
+      results[index[n]] = was_kept and { ok = false, kept = true } or { ok = ok, msg = msg }
       step()
     end)
   end
