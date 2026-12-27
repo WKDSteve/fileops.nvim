@@ -12,9 +12,11 @@ local function spec(H)
   H.write_file(dir .. "1.txt", "1\n")
   H.write_file(dir .. "2.txt", "2\n")
   local one = H.edit(dir .. "1.txt")
-  local first = api.nvim_get_current_win()
+  -- the window the runner gave is the one navigated in: the spec leaves it open
   vim.cmd("split")
-  local second = api.nvim_get_current_win()
+  local first = api.nvim_get_current_win()
+  api.nvim_set_current_win(home)
+  local second = home
 
   local opts = { open_target = "replace", wrap = true }
   eq(cycle.navigate(dir, "next", opts, 1), true, "next")
@@ -29,7 +31,6 @@ local function spec(H)
   eq(cycle.navigate(dir, "next", opts, 1), true, "next again")
   eq(api.nvim_buf_is_valid(two) and vim.bo[two].buflisted or false, false, "the old buffer is gone")
 
-  api.nvim_set_current_win(api.nvim_win_is_valid(home) and home or second)
   vim.cmd("silent! only!")
 end
 
