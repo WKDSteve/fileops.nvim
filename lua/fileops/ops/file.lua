@@ -869,6 +869,13 @@ function M.duplicate(new_path, opts)
   if why_not then
     return false, why_not
   end
+  -- As for a move: a buffer's unsaved changes are nobody's to write over, and
+  -- the duplicate would be shown as that buffer, not as the copy.
+  for _, other in ipairs(rebuffer.loaded_at(abs, b)) do
+    if vim.bo[other].modified then
+      return false, "the destination is open with unsaved changes: " .. abs
+    end
+  end
 
   local pok, perr = M.ensure_parent(abs)
   if not pok then
