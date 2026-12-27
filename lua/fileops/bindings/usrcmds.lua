@@ -521,8 +521,18 @@ local function transfer_command(label, op, session_compat, prompt_default)
       base.session_compat = session_compat_flag()
     end
     local opts = vim.tbl_extend("force", base, ctx.mutopts)
+    -- The overwrite question stays open while another file is entered: both the
+    -- first try and the one after the yes are about the file of `asked`.
+    local function about(asked)
+      return function(to, o)
+        return origin.call(asked, to, function(shown)
+          -- without its window there is no place to open a duplicate in
+          return op(to, shown and o or vim.tbl_extend("force", o, { open = false }))
+        end)
+      end
+    end
     if dest then
-      run_with_overwrite_confirm(op, dest, opts)
+      run_with_overwrite_confirm(about(origin.here()), dest, opts)
     else
       local default = prompt_default and prompt_default() or nil
       local asked = origin.here()
@@ -533,12 +543,7 @@ local function transfer_command(label, op, session_compat, prompt_default)
           d = vim.fn.fnamemodify(asked.name, ":p")
           opts.literal = true
         end
-        run_with_overwrite_confirm(function(to, o)
-          return origin.call(asked, to, function(shown)
-            -- without its window there is no place to open a duplicate in
-            return op(to, shown and o or vim.tbl_extend("force", o, { open = false }))
-          end)
-        end, d, opts)
+        run_with_overwrite_confirm(about(asked), d, opts)
       end, default)
     end
   end

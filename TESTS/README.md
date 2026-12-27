@@ -133,6 +133,7 @@ another with respect to them.
 | `write_existing_spec.lua` | ops/file.lua: `:File write` onto an existing file without `!` leaves the buffer its name. |
 | `cycle_same_name_spec.lua` | ops/cycle.lua: two names that differ only in case. |
 | `on_hold_stale_spec.lua` | features/on_hold.lua: no preview stays where the cursor is not (git answered by hand). |
+| `overwrite_dialog_spec.lua` | bindings/usrcmds.lua: the overwrite question answered while another file is current. |
 
 `platform_spec.lua` is gone: `util/platform.lua` was removed in favour of
 `lib.nvim.cross.fs.mutate`, and that behaviour (`mkdir_p`, `copy_file`,
