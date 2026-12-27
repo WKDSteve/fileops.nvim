@@ -4,6 +4,7 @@
 -- stand-in); it is gone from the disk, and the bin holds it: lib.nvim's `restore_blocking` reads the bin through
 -- Shell.Application (`NameSpace(10)`), finds the entry by its original folder and name, and moves it back, so the bin
 -- is left as it was. The first PowerShell start is slow: the steps wait up to 30 s. Windows only (elsewhere a skip).
+-- It uses the real recycle bin of whoever runs it, so it runs only when asked for: set `FILEOPS_REAL_TRASH=1`.
 return {
   id = "fileops.trash-real",
   title = "fileops.nvim: :File delete puts the file into the real recycle bin, and it can be taken out again",
@@ -14,6 +15,10 @@ return {
     {
       lua = [[vim.fn.has("win32") == 1]],
       reason = "the real recycle bin is checked on Windows only",
+    },
+    {
+      lua = [[vim.env.FILEOPS_REAL_TRASH == "1"]],
+      reason = "uses the real recycle bin: set FILEOPS_REAL_TRASH=1 to run it",
     },
   },
   steps = {

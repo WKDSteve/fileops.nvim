@@ -14,6 +14,8 @@ return {
   -- "none" = all specs in one nvim, "file" = one nvim per spec file
   -- (nothing leaks from one file into the next).
   isolated = "none",
+  -- Handed to the child editor of a sheet: asks for TESTS/sheets/fileops-trash-real.sheet.lua (the real recycle bin).
+  env_allow = { "FILEOPS_REAL_TRASH" },
   -- Guards (docs/GUARDS.md of testing.nvim). All are clean on this suite and therefore "error": a new
   -- finding turns the run red.
   -- sheets_spec.lua runs every test sheet in a child editor of its own: far more than the default 10 s and 60 s
