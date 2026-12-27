@@ -284,7 +284,8 @@ function M.open_path(path, opts)
       return false, "open failed: " .. tostring(err)
     end
     local new = api.nvim_get_current_buf()
-    if old ~= new and api.nvim_buf_is_valid(old) then
+    -- shown in another window too: deleting the buffer would close that window
+    if old ~= new and api.nvim_buf_is_valid(old) and #fn.win_findbuf(old) == 0 then
       pcall(api.nvim_buf_delete, old, { force = false })
     end
     return true, nil

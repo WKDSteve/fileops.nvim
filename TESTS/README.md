@@ -136,6 +136,7 @@ another with respect to them.
 | `overwrite_dialog_spec.lua` | bindings/usrcmds.lua: the overwrite question answered while another file is current. |
 | `copy_onto_unsaved_spec.lua` | ops/file.lua: copy!/duplicate! onto a file open with unsaved changes. |
 | `cycle_dialog_window_spec.lua` | ops/cycle.lua: the unsaved-changes question answered while another window is current. |
+| `cycle_split_spec.lua` | ops/cycle.lua: `replace` leaves the other windows of the file open. |
 
 `platform_spec.lua` is gone: `util/platform.lua` was removed in favour of
 `lib.nvim.cross.fs.mutate`, and that behaviour (`mkdir_p`, `copy_file`,
