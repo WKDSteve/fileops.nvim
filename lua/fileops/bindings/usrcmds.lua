@@ -218,6 +218,13 @@ composer.register_type("FILEOPS_DEST_FIRST", {
     return true, raw, nil
   end,
   complete = function(arg_lead)
+    -- The argument is the rest of the line, so a leading `%` scope is part of it.
+    local scope, rest = arg_lead:match("^(%%%s+)(.*)$")
+    if scope then
+      return vim.tbl_map(function(c)
+        return scope .. c
+      end, complete_from_bufdir(rest))
+    end
     local fc = complete_from_bufdir(arg_lead)
     if ("%"):sub(1, #arg_lead) == arg_lead then
       table.insert(fc, 1, "%")
@@ -550,6 +557,20 @@ local function transfer_command(label, op, session_compat, prompt_default)
 end
 
 ---@internal
+---`next`/`prev`: a second word only belongs to a first word that is an open target.
+---After a glob it would be dropped, so the call is refused.
+---@param ctx Fileops.CmdCtx
+---@param dir "next"|"prev"
+local function cycle_command(ctx, dir)
+  local first, second = ctx.fargs[1], ctx.fargs[2]
+  if second and not CYCLE_TARGET_MAP[first:lower()] then
+    notify.error(("unexpected argument: '%s' (escape a blank in a glob: \\ )"):format(second))
+    return
+  end
+  do_cycle(dir, first, second, ctx.count, ctx.bang)
+end
+
+---@internal
 ---Subcommand name to its handler.
 ---@type table<string, fun(ctx: Fileops.CmdCtx)>
 local HANDLERS = {
@@ -602,10 +623,10 @@ local HANDLERS = {
   end,
 
   next = function(ctx)
-    do_cycle("next", ctx.fargs[1], ctx.fargs[2], ctx.count, ctx.bang)
+    cycle_command(ctx, "next")
   end,
   prev = function(ctx)
-    do_cycle("prev", ctx.fargs[1], ctx.fargs[2], ctx.count, ctx.bang)
+    cycle_command(ctx, "prev")
   end,
   first = function(ctx)
     do_jump("first", ctx.fargs[1], ctx.bang)
@@ -753,23 +774,26 @@ local TARGET_VALUES = {
 ---@param desc string
 ---@return table[]
 local function path_arg(desc)
-  return { { name = "path", type = "FILEOPS_PATH", optional = true, desc = desc } }
+  return { { name = "path", type = "FILEOPS_PATH", optional = true, greedy = true, desc = desc } }
 end
 
 ---@internal
----The `[%] {dest}` pair of `rename`/`move`/`duplicate`/`copy`: the first word is the
----destination (the type's own text) or `%`, which pushes the destination to the second.
+---The `[%] {dest}` of `rename`/`move`/`duplicate`/`copy`: one argument that takes the rest
+---of the line, so a path with blanks stays whole. `split_dest` takes the `%` off again.
 ---@return table[]
 local function dest_args()
-  return {
-    { name = "a1", type = "FILEOPS_DEST_FIRST", optional = true },
-    {
-      name = "a2",
-      type = "FILEOPS_PATH",
-      optional = true,
-      desc = "Destination after %, relative to this file's folder",
-    },
-  }
+  return { { name = "dest", type = "FILEOPS_DEST_FIRST", optional = true, greedy = true } }
+end
+
+---@internal
+---@param fargs string[]
+---@return string[]
+local function split_dest(fargs)
+  local rest = fargs[1] and fargs[1]:match("^%%%s+(.*)$")
+  if rest then
+    return { "%", rest }
+  end
+  return fargs
 end
 
 ---@internal
@@ -808,15 +832,17 @@ end
 ---Build a composer route table for `subcmd`, dispatching through `dispatch`.
 ---@param subcmd string
 ---@param args? table[]
+---@param split? fun(fargs: string[]): string[]  Turns the bound words into the handler's.
 ---@return table
-local function route(subcmd, args)
+local function route(subcmd, args, split)
   return {
     path = { subcmd },
     desc = ROUTE_DESC[subcmd],
     args = args,
     run = function(ctx)
       local count = (ctx.range.count and ctx.range.count > 0) and ctx.range.count or 1
-      dispatch(subcmd, fargs_of(ctx), ctx.bang, count)
+      local fargs = fargs_of(ctx)
+      dispatch(subcmd, split and split(fargs) or fargs, ctx.bang, count)
     end,
   }
 end
@@ -826,6 +852,9 @@ function M.register()
     desc = "Unified file operations (save/new/write/saveas/writeto/mkdir/touch/rename/move/duplicate/copy/delete/next/prev/first/last/open/path/info/lockinfo/bulk rename/cd/help)",
     bang = true,
     count = 0,
+    -- A word no argument takes is refused instead of dropped: `delete other.txt` must not
+    -- delete the current file. Paths are `greedy`, so their blanks are no surplus.
+    strict = true,
     routes = {
       -- The create commands resolve a relative path against the cwd, like `:write`; the
       -- rename family below against the folder of the current file. Without a path they prompt.
@@ -836,10 +865,10 @@ function M.register()
       route("writeto", path_arg("File to write a copy to, relative to the cwd (none: prompt)")),
       route("mkdir"),
       route("touch", path_arg("File to create, relative to the cwd (none: prompt)")),
-      route("rename", dest_args()),
-      route("move", dest_args()),
-      route("duplicate", dest_args()),
-      route("copy", dest_args()),
+      route("rename", dest_args(), split_dest),
+      route("move", dest_args(), split_dest),
+      route("duplicate", dest_args(), split_dest),
+      route("copy", dest_args(), split_dest),
       route("delete"),
       route("cd", {
         {
