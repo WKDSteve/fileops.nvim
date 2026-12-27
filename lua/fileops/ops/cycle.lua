@@ -12,6 +12,7 @@ local M = {}
 local notify = require("fileops.util.notify")
 local entries = require("fileops.util.entries")
 local excmd = require("fileops.util.excmd")
+local origin = require("fileops.util.origin")
 local open_background = require("lib.nvim.buffer.open_background")
 local api, fn = vim.api, vim.fn
 local uv = vim.uv or vim.loop
@@ -243,6 +244,9 @@ function M.open_path(path, opts)
   -- confirm dialog (kit.confirm) with no synchronous caller to report back
   -- to, so it notifies directly rather than returning through the callback.
   if target == "replace" and opts.confirm_on_modified and vim.bo[bufnr].modified then
+    -- The question stays open while another window is entered; what is written
+    -- and replaced is the buffer it was asked for, not the current one then.
+    local asked = origin.here()
     require("ui.kit").confirm({
       question = "[fileops] Buffer has unsaved changes:",
       choices = { "Save and open", "Discard changes and open", "Cancel" },
@@ -250,16 +254,21 @@ function M.open_path(path, opts)
         if not choice or choice == "Cancel" then
           return
         end
-        if choice == "Save and open" then
-          local saved = pcall(function()
-            vim.cmd("write")
-          end)
-          if not saved then
-            notify.error("save failed, aborting navigation")
-            return
+        notify.report(origin.call(asked, path, function(shown)
+          if not shown then
+            return false, "the window to open a file in no longer shows " .. asked.name
           end
-        end
-        pcall(excmd.with_path, "edit", path, { bang = choice == "Discard changes and open" })
+          if choice == "Save and open" then
+            local saved = pcall(function()
+              vim.cmd("write")
+            end)
+            if not saved then
+              return false, "save failed, aborting navigation"
+            end
+          end
+          pcall(excmd.with_path, "edit", path, { bang = choice == "Discard changes and open" })
+          return true, nil
+        end))
       end,
     })
     return true, nil
