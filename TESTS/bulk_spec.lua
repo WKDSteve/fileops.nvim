@@ -31,6 +31,28 @@ local function spec(H)
   eq(#empty_plan, 0, "plan: no matches -> empty plan")
   eq(empty_err, nil, "plan: no matches -> no error")
 
+  -- a replacement that makes a path is refused: the preview would show the name only
+  local moved, moved_err = bulk.plan(dir, "^note_", "old/")
+  eq(#moved, 0, "plan: nothing is moved into another folder")
+  ok(
+    tostring(moved_err):find("not a file name", 1, true) ~= nil,
+    "plan: and it says so: " .. tostring(moved_err)
+  )
+
+  if vim.fn.has("win32") == 1 then
+    local streams, streams_err = bulk.plan(dir, "_", ":")
+    eq(#streams, 0, "plan: no NTFS stream name")
+    ok(tostring(streams_err):find("not a file name", 1, true) ~= nil, "plan: and it says so")
+    H.edit(dir .. "keep.md")
+    local done, why = require("fileops.ops.file").rename(dir .. "keep:2.md")
+    ok(not done, "rename: a name with a colon is refused")
+    ok(
+      tostring(why):find("not a file name", 1, true) ~= nil,
+      "rename: and it says why: " .. tostring(why)
+    )
+    eq(vim.fn.filereadable(dir .. "keep"), 0, "rename: no empty leftover")
+  end
+
   -- execute: renames on disk and updates any open buffer at the old path
   local buf = H.edit(dir .. "note_1.txt")
   local renamed, exec_err = bulk.execute(plan, {})

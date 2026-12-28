@@ -564,6 +564,10 @@ end
 ---@param respelled boolean|nil  `abs` is there, but it is the file itself (see `is_respelling`).
 ---@return string|nil
 local function refusal(abs, bang, respelled)
+  -- NTFS reads `a:b` as a stream of the file `a`: the rename fails and leaves an empty `a` behind.
+  if fn.has("win32") == 1 and fn.fnamemodify(abs, ":t"):find(":", 1, true) then
+    return "not a file name on Windows: " .. fn.fnamemodify(abs, ":t")
+  end
   if fn.isdirectory(abs) == 1 then
     return "destination is a directory: " .. abs
   end

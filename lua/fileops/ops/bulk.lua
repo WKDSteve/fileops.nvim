@@ -106,6 +106,15 @@ function M.plan(dir, pattern, replacement, opts)
           return {}, "invalid pattern: " .. tostring(new_name)
         end
         if new_name ~= name and new_name ~= "" then
+          -- A rename keeps the folder: the preview shows names only, so a path would move files unseen.
+          local windows = fn.has("win32") == 1
+          if new_name:find(windows and "[\\/]" or "/") then
+            return {}, ("not a file name (a rename stays in its folder): %s"):format(new_name)
+          end
+          -- (NTFS reads `a:b` as a stream of the file `a`)
+          if windows and new_name:find(":", 1, true) then
+            return {}, ("not a file name on Windows: %s"):format(new_name)
+          end
           -- `:p` appends a separator when the path names an existing
           -- directory, which left the destination with an empty tail (a
           -- preview line `a.txt → ` and a key that no longer matched the
