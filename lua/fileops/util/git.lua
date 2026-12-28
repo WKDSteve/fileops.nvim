@@ -21,6 +21,7 @@ local M = {}
 
 local fn = vim.fn
 local lib_git = require("lib.nvim.git")
+local start_argv = require("fileops.util.start_argv")
 
 ---Whether `path` is tracked by git. `false` on any error (not a repo, git
 ---missing, etc.) — callers should treat "unknown" the same as "not tracked".
@@ -64,7 +65,9 @@ function M.mv(old, new, git_cmd)
   git_cmd = git_cmd or "git"
   local dir = fn.fnamemodify(old, ":p:h")
   local ok, res = pcall(function()
-    return vim.system({ git_cmd, "mv", "-f", "--", old, new }, { text = true, cwd = dir }):wait()
+    return vim
+      .system(start_argv({ git_cmd, "mv", "-f", "--", old, new }), { text = true, cwd = dir })
+      :wait()
   end)
   if not ok then
     return false, tostring(res)
@@ -85,7 +88,10 @@ function M.rm(path, git_cmd)
   local dir = fn.fnamemodify(path, ":p:h")
   local ok, res = pcall(function()
     return vim
-      .system({ git_cmd, "--literal-pathspecs", "rm", "-f", "--", path }, { text = true, cwd = dir })
+      .system(
+        start_argv({ git_cmd, "--literal-pathspecs", "rm", "-f", "--", path }),
+        { text = true, cwd = dir }
+      )
       :wait()
   end)
   if not ok then

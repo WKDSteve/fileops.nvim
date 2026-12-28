@@ -398,7 +398,8 @@ function M.setup(cfg)
     end
     local dir = fn.fnamemodify(file, ":p:h")
 
-    local git = cfg.git_cmd or "git"
+    -- Resolved here and once: the later calls start in callbacks of the earlier ones, where `vim.fn` is not to be had.
+    local git = require("fileops.util.start_argv")({ cfg.git_cmd or "git" })[1]
 
     -- Bumped now, before the async git checks below start — not after them —
     -- so a mode change that happens *during* `in_git_repo_async`/
