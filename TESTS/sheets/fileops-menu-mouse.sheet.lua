@@ -14,6 +14,12 @@ return {
       vim.o.mouse = "a"
       vim.o.laststatus = 0
       vim.o.ruler = false
+      -- Neovim 0.13 draws border and title of a float over the background of the float, before it was the one of the
+      -- editor. Here they say which one, so one snapshot holds for all versions.
+      -- (The menu takes both from `Function`.)
+      local frame = vim.api.nvim_get_hl(0, { name = "Function", link = false })
+      frame.bg = vim.api.nvim_get_hl(0, { name = "NormalFloat", link = false }).bg
+      vim.api.nvim_set_hl(0, "Function", frame)
       require("fileops").setup({})
       require("ui.menu").setup({})
       _G.sandbox()
