@@ -343,6 +343,19 @@ function M.ensure_parent(path)
   return true, nil
 end
 
+---@internal
+---Why `abs` is no name for a file, nil when it is one. `new/` names a folder:
+---making the parents of it made that folder, and then nothing fit onto it.
+---@param abs string
+---@return string|nil
+local function folder_name(abs)
+  -- elsewhere than on Windows a backslash is part of a name
+  if abs:match(fn.has("win32") == 1 and "[/\\]$" or "/$") then
+    return "destination names a folder, not a file: " .. abs
+  end
+  return nil
+end
+
 ---Set the current buffer's file name (creates parent dirs if needed).
 ---Does NOT write the buffer to disk.
 ---@param path string  Destination path (may be relative or use ~).
@@ -367,6 +380,10 @@ function M.edit_new(path, opts)
     if not opts.bang and vim.bo.readonly then
       return false, "write failed: 'readonly' option is set (use ! to override): " .. abs
     end
+  end
+  local folder = folder_name(abs)
+  if folder then
+    return false, folder
   end
   local pok, perr = M.ensure_parent(abs)
   if not pok then
@@ -407,6 +424,10 @@ function M.save_as(path, opts)
   if not abs then
     return false, "invalid path: " .. tostring(path)
   end
+  local folder = folder_name(abs)
+  if folder then
+    return false, folder
+  end
   local pok, perr = M.ensure_parent(abs)
   if not pok then
     return false, perr
@@ -432,6 +453,10 @@ function M.write_to(path, opts)
   local abs = destination(path, opts)
   if not abs then
     return false, "invalid path: " .. tostring(path)
+  end
+  local folder = folder_name(abs)
+  if folder then
+    return false, folder
   end
   local pok, perr = M.ensure_parent(abs)
   if not pok then
@@ -481,6 +506,10 @@ function M.touch(path, opts)
   local abs = destination(path, opts)
   if not abs then
     return false, "invalid path: " .. tostring(path)
+  end
+  local folder = folder_name(abs)
+  if folder then
+    return false, folder
   end
 
   if fn.filereadable(abs) == 1 then
@@ -537,6 +566,10 @@ end
 local function refusal(abs, bang, respelled)
   if fn.isdirectory(abs) == 1 then
     return "destination is a directory: " .. abs
+  end
+  local folder = folder_name(abs)
+  if folder then
+    return folder
   end
   if uv.fs_lstat(abs) and not (bang or respelled) then
     return taken(abs)

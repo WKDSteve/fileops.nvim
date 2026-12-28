@@ -138,6 +138,7 @@ another with respect to them.
 | `cycle_dialog_window_spec.lua` | ops/cycle.lua: the unsaved-changes question answered while another window is current. |
 | `cycle_split_spec.lua` | ops/cycle.lua: `replace` leaves the other windows of the file open. |
 | `write_refused_spec.lua` | ops/file.lua: a `:File write` that cannot write leaves the buffer its name. |
+| `folder_destination_spec.lua` | ops/file.lua: a destination ending in `/` is refused before any folder is made. |
 
 `platform_spec.lua` is gone: `util/platform.lua` was removed in favour of
 `lib.nvim.cross.fs.mutate`, and that behaviour (`mkdir_p`, `copy_file`,
