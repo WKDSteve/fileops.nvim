@@ -653,6 +653,35 @@ local function git_mv_new(old, abs, git_cmd)
 end
 
 ---@internal
+---Write the current buffer `b` before its file is moved or copied. `:write` can
+---end without an error and without having written: the file was changed on disk
+---meanwhile, Neovim asks whether to write over that, and the answer is no.
+---@param b integer
+---@return boolean ok
+---@return string|nil err
+local function save_first(b)
+  local path = api.nvim_buf_get_name(b)
+  local before = uv.fs_stat(path)
+  local ok, err = pcall(function()
+    vim.cmd("write")
+  end)
+  if not ok then
+    return false, tostring(err)
+  end
+  -- Not `modified` alone: an autocommand may change the text again after the write. (`BufWritePost` comes in both
+  -- cases.)
+  local after = uv.fs_stat(path)
+  local untouched = before
+    and after
+    and before.size == after.size
+    and vim.deep_equal(before.mtime, after.mtime)
+  if untouched and api.nvim_buf_is_valid(b) and vim.bo[b].modified then
+    return false, "the buffer was not written"
+  end
+  return true, nil
+end
+
+---@internal
 ---Shared implementation for `M.rename` and `M.move`: rename the file of the
 ---current buffer on disk via `fsops.rename_file` (works across directories
 ---too, so this also covers "move") and re-point the buffer at the new path.
@@ -714,9 +743,7 @@ local function move_or_rename(new_path, opts)
 
   -- Write unsaved changes before renaming so no data is lost
   if vim.bo[b].modified then
-    local ok, err = pcall(function()
-      vim.cmd("write")
-    end)
+    local ok, err = save_first(b)
     if not ok then
       return false, "save failed before " .. action .. ": " .. tostring(err)
     end
@@ -929,9 +956,7 @@ function M.duplicate(new_path, opts)
 
   -- Flush unsaved content first
   if vim.bo[b].modified then
-    local ok, err = pcall(function()
-      vim.cmd("write")
-    end)
+    local ok, err = save_first(b)
     if not ok then
       return false, "save failed before duplicate: " .. tostring(err)
     end
