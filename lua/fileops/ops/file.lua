@@ -14,6 +14,7 @@ local expand_path = require("lib.nvim.cross.fs.expand_path")
 local excmd = require("fileops.util.excmd")
 local git = require("fileops.util.git")
 local rebuffer = require("fileops.util.rebuffer")
+local win_name = require("fileops.util.win_name")
 local api, fn = vim.api, vim.fn
 local uv = vim.uv or vim.loop
 
@@ -195,16 +196,18 @@ end
 
 ---@internal
 ---The absolute destination of an op: `path` itself when the caller says it is
----resolved already, else what the user typed.
+---resolved already, else what the user typed. On Windows under the name the
+---folder lists it by (see `util/win_name.lua`).
 ---@param path string
 ---@param opts { literal?: boolean }
 ---@param base? string
 ---@return string|nil
 local function destination(path, opts, base)
   if opts.literal and type(path) == "string" and path ~= "" then
-    return path
+    return win_name.entry(path)
   end
-  return resolve_path(path, base)
+  local abs = resolve_path(path, base)
+  return abs and win_name.entry(abs)
 end
 
 ---@internal
@@ -368,6 +371,10 @@ function M.edit_new(path, opts)
   if not abs then
     return false, "invalid path: " .. tostring(path)
   end
+  local no_name = win_name.refusal(abs)
+  if no_name then
+    return false, no_name
+  end
   -- Refused before the buffer takes the name: afterwards it would stand there
   -- under the name of a file it has nothing to do with.
   if opts.write then
@@ -424,6 +431,10 @@ function M.save_as(path, opts)
   if not abs then
     return false, "invalid path: " .. tostring(path)
   end
+  local no_name = win_name.refusal(abs)
+  if no_name then
+    return false, no_name
+  end
   local folder = folder_name(abs)
   if folder then
     return false, folder
@@ -453,6 +464,10 @@ function M.write_to(path, opts)
   local abs = destination(path, opts)
   if not abs then
     return false, "invalid path: " .. tostring(path)
+  end
+  local no_name = win_name.refusal(abs)
+  if no_name then
+    return false, no_name
   end
   local folder = folder_name(abs)
   if folder then
@@ -506,6 +521,10 @@ function M.touch(path, opts)
   local abs = destination(path, opts)
   if not abs then
     return false, "invalid path: " .. tostring(path)
+  end
+  local no_name = win_name.refusal(abs)
+  if no_name then
+    return false, no_name
   end
   local folder = folder_name(abs)
   if folder then
@@ -564,9 +583,9 @@ end
 ---@param respelled boolean|nil  `abs` is there, but it is the file itself (see `is_respelling`).
 ---@return string|nil
 local function refusal(abs, bang, respelled)
-  -- NTFS reads `a:b` as a stream of the file `a`: the rename fails and leaves an empty `a` behind.
-  if fn.has("win32") == 1 and fn.fnamemodify(abs, ":t"):find(":", 1, true) then
-    return "not a file name on Windows: " .. fn.fnamemodify(abs, ":t")
+  local no_name = win_name.refusal(abs)
+  if no_name then
+    return no_name
   end
   if fn.isdirectory(abs) == 1 then
     return "destination is a directory: " .. abs

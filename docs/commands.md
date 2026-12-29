@@ -32,6 +32,10 @@ resolved the same way: against the current file's directory, so
 Neovim's cwd. The create commands (`new`/`write`/`saveas`/`writeto`/`touch`)
 still resolve relative paths against the cwd, like Vim's own `:write`.
 
+On Windows, every one of them refuses what is no file name there (`a:b`, `?`,
+`*`, `NUL`, …). A dot or blank at the end is dropped, as Windows does itself,
+and the short name (8.3) of an existing file stands for that file.
+
 `rename`/`move`/`duplicate`/`copy`/`delete` are git-aware when
 `git_aware.enable = true` (opt-in — see [Configuration](configuration.md)):
 by default they just note in the result message that the file is tracked;

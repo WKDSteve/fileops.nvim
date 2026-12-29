@@ -9,6 +9,7 @@ local file = require("fileops.ops.file")
 local entries = require("fileops.util.entries")
 local rebuffer = require("fileops.util.rebuffer")
 local api, fn = vim.api, vim.fn
+local win_name = require("fileops.util.win_name")
 local uv = vim.uv or vim.loop
 
 ---@class FileOps.BulkRenamePlanItem
@@ -46,7 +47,7 @@ local uv = vim.uv or vim.loop
 ---@param p string
 ---@return string
 local function comparable(p)
-  local abs = vim.fs.normalize(fn.fnamemodify(p, ":p"), { expand_env = false })
+  local abs = vim.fs.normalize(win_name.entry(fn.fnamemodify(p, ":p")), { expand_env = false })
   local dir, tail = abs:match("^(.*)/([^/]*)$")
   if not dir or dir == "" then
     return abs
@@ -105,6 +106,8 @@ function M.plan(dir, pattern, replacement, opts)
         if not gok then
           return {}, "invalid pattern: " .. tostring(new_name)
         end
+        -- `a.` is `a` on Windows: under that name it is compared, shown and given to the buffer
+        new_name = win_name.trim(new_name)
         if new_name ~= name and new_name ~= "" then
           -- A rename keeps the folder: the preview shows names only, so a path would move files unseen.
           local windows = fn.has("win32") == 1
