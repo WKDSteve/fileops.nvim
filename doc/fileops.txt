@@ -933,7 +933,6 @@ Checks:
     missing-destination prompt, the modified-buffer confirm, bulk rename)
   - Plugin loaded (guard flag set)
   - `lib.nvim` detected (required — the `:File` command layer)
-  - `lib.nvim.notify` in use (optional — cosmetic notification styling only)
   - `which-key` integration status (optional)
   - `git` executable found (required for on_hold; used by git_aware when enabled)
   - `gitsigns.nvim` found (optional; on_hold prefers its inline preview)
@@ -965,7 +964,7 @@ Checks:
     integrations/            context-menu entries, filetree.nvim assets
     health.lua               checkhealth provider
     util/
-      notify.lua             "[fileops] " notifier; soft lib.nvim.notify use
+      notify.lua             "[fileops] " notifier (lib.nvim.notify)
       git.lua                argv-only git helpers for the git_aware feature
       entries.lua            entries of a folder, read under exactly its name
       excmd.lua              file-taking Ex commands run on the path as given
@@ -988,9 +987,7 @@ Module load order: util → ops → config → bindings → init
 `lib.nvim` is a required dependency: the `:File` command layer
 (`bindings/usrcmds.lua`), `ops/file.lua`'s `lib.nvim.cross.fs.mutate`, and
 `ops/cycle.lua`'s `lib.nvim.buffer.open_background` all `require` it
-unconditionally. Only notifications are a genuinely soft, cosmetic
-fallback: if `lib.nvim.notify` is present it is used for styling,
-otherwise fileops.nvim falls back to plain `vim.notify`.
+unconditionally, and so does the notifier (`lib.nvim.notify`).
 
 `ui.nvim` is likewise required: `ui.kit` is a bare, unguarded `require` at
 every call site backing an interactive prompt fileops has no other UI for

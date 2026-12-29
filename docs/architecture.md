@@ -25,8 +25,7 @@ lua/fileops/
     filetree_assets.lua    Orphaned-assets question (filetree.nvim)
   health.lua             :checkhealth fileops
   util/
-    notify.lua            "[fileops] " prefixed notifier; upgrades to
-                           lib.nvim.notify when lib.nvim is installed
+    notify.lua            "[fileops] " prefixed notifier (lib.nvim.notify)
     git.lua                Argv-only git helpers (is_tracked/mv/rm) for git_aware,
                            plus is_tracked_async
     entries.lua            Entries of a folder, read under exactly its name
@@ -59,7 +58,5 @@ and the opt-in git commands are the exceptions. `lib.nvim` is a **required** dep
 [Requirements](installation.md#requirements)): it supplies the `:File`
 command layer (`lib.nvim.bindings.usercmd.composer`), the injection-safe file
 primitives behind create/rename/duplicate/delete (`lib.nvim.cross.fs.mutate`),
-and background buffer opening (`lib.nvim.buffer.open_background`). Only
-notifications are a genuinely soft, cosmetic fallback: if `lib.nvim.notify`
-is present it is used for styling; otherwise fileops.nvim falls back to
-plain `vim.notify`.
+background buffer opening (`lib.nvim.buffer.open_background`), and the
+notifications (`lib.nvim.notify`).

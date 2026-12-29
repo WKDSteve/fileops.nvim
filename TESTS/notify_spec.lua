@@ -3,18 +3,12 @@
 --
 -- Captured at `vim.notify`, not at the module: every consumer here binds
 -- `notify.info`/`notify.report` at load time, so a module-level stub would
--- arrive too late. lib.nvim's notifier (which this module upgrades to when
--- lib.nvim is present, as it is in this suite) ends at `vim.notify` as well.
+-- arrive too late. lib.nvim's notifier, which this module is, ends at
+-- `vim.notify` as well.
 
 local function spec(H)
-  local eq, ok = H.eq, H.ok
+  local eq = H.eq
   local notify = require("fileops.util.notify")
-
-  -- lib.nvim is a hard runtime dependency of this plugin and the runner
-  -- refuses to start without it, so the upgraded notifier is the path under
-  -- test here; the plain-vim.notify fallback only exists for a lib.nvim-less
-  -- install this suite cannot construct (the module resolves it once, at load).
-  ok(notify.using_lib(), "using_lib: lib.nvim's notifier is in use")
 
   local levels = vim.log.levels
 

@@ -92,19 +92,13 @@ function M.check()
 
   -- lib.nvim: required (:File command layer via lib.nvim.bindings.usercmd.composer,
   -- plus ops/file.lua's lib.nvim.cross.fs.mutate and ops/cycle.lua's
-  -- lib.nvim.buffer.open_background — both already hard requires with no
-  -- pcall, so this plugin has never actually run standalone). Only
-  -- notify's own styling is a genuinely soft, cosmetic fallback.
+  -- lib.nvim.buffer.open_background — both hard requires with no
+  -- pcall, like the notifier).
   local has_composer = pcall(require, "lib.nvim.bindings.usercmd.composer")
   if has_composer then
     ok("lib.nvim detected (:File command layer available)")
   else
     err("lib.nvim not found — :File will fail to register", { 'Install "WKDSteve/lib.nvim"' })
-  end
-  if require("fileops.util.notify").using_lib() then
-    ok("lib.nvim.notify in use (styled notifications)")
-  else
-    ok("lib.nvim.notify not in use — falling back to native vim.notify")
   end
 
   -- which-key (optional, groups the <leader>n / <leader>p prefixes)

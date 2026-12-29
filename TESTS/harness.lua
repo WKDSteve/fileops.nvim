@@ -93,9 +93,8 @@ end
 ---
 --- The seam is `vim.notify` rather than `fileops.util.notify`: every module
 --- here binds that module's functions at load time, so replacing the module
---- in `package.loaded` afterwards would capture nothing. lib.nvim's notifier
---- (which `util/notify.lua` upgrades to when lib.nvim is present, as it is in
---- this suite) ends at `vim.notify` too, so both paths land here.
+--- in `package.loaded` afterwards would capture nothing. lib.nvim's notifier,
+--- which `util/notify.lua` is, ends at `vim.notify`.
 ---
 --- Deliberately swallowed rather than forwarded: Neovim renders an
 --- ERROR-level notification as a real error message, and one raised from
