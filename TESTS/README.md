@@ -138,6 +138,8 @@ another with respect to them.
 | `cycle_dialog_window_spec.lua` | ops/cycle.lua: the unsaved-changes question answered while another window is current. |
 | `cycle_split_spec.lua` | ops/cycle.lua: `replace` leaves the other windows of the file open. |
 | `write_refused_spec.lua` | ops/file.lua: a `:File write` that cannot write leaves the buffer its name. |
+| `write_declined_spec.lua` | ops/file.lua: rename/move/copy/duplicate stop when the buffer was not saved although `:write` raised nothing. |
+| `win_name_spec.lua` | util/win_name.lua and its callers (Windows): `a:b`, `NUL`, a dot or blank at the end, short names (8.3). |
 | `folder_destination_spec.lua` | ops/file.lua: a destination ending in `/` is refused before any folder is made. |
 
 `platform_spec.lua` is gone: `util/platform.lua` was removed in favour of

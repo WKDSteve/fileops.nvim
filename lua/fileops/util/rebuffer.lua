@@ -5,6 +5,7 @@ local M = {}
 
 local api, fn = vim.api, vim.fn
 local uv = vim.uv or vim.loop
+local win_name = require("fileops.util.win_name")
 
 ---@internal
 ---One spelling per file name: separators unified, the folder resolved (the
@@ -14,7 +15,7 @@ local uv = vim.uv or vim.loop
 ---@param path string
 ---@return string
 local function key(path)
-  local abs = vim.fs.normalize(fn.fnamemodify(path, ":p"), { expand_env = false })
+  local abs = vim.fs.normalize(win_name.entry(fn.fnamemodify(path, ":p")), { expand_env = false })
   local dir, tail = abs:match("^(.*)/([^/]*)$")
   local real = dir and dir ~= "" and uv.fs_realpath(dir)
   local out = real and (vim.fs.normalize(real, { expand_env = false }) .. "/" .. tail) or abs
@@ -113,10 +114,20 @@ function M.settle(bufnr)
   local fixeol, backup, patchmode = bo.fixendofline, vim.o.backup, vim.o.patchmode
   -- no line end added, no `file~` left beside it
   bo.fixendofline, vim.o.backup, vim.o.patchmode = false, false, ""
+  -- With `name~1.txt` the write must not rename the file to the backup: it would be deleted with it (Windows, see
+  -- `util/win_name.lua`). Copied to the backup, it stays where it is.
+  local copy = fn.has("win32") == 1 and fn.fnamemodify(path, ":t"):find("~%d") ~= nil
+  local backupcopy = bo.backupcopy
+  if copy then
+    bo.backupcopy = "yes"
+  end
   local ok = pcall(api.nvim_buf_call, bufnr, function()
     vim.cmd("silent noautocmd keepalt lockmarks write!")
   end)
   bo.fixendofline, vim.o.backup, vim.o.patchmode = fixeol, backup, patchmode
+  if copy then
+    bo.backupcopy = backupcopy
+  end
   return ok
 end
 

@@ -411,6 +411,10 @@ file into Neovim's cwd. The create commands (|:File-new|, |:File-write|,
 |:File-saveas|, |:File-writeto|, |:File-touch|) still resolve relative paths
 against the cwd, like Vim's own |:write|.
 
+On Windows, every one of them refuses what is no file name there (`a:b`, `?`,
+`*`, `NUL`, ...). A dot or blank at the end is dropped, as Windows does itself,
+and the short name (8.3) of an existing file stands for that file.
+
 |:File-rename|/|:File-move|/|:File-duplicate|/|:File-copy|/|:File-delete| are
 git-aware when `git_aware.enable = true` (opt-in — see |fileops-config|): by
 default they just note in the result message that the file is tracked; with
