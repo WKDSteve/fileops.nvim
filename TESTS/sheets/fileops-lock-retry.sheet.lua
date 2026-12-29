@@ -28,7 +28,8 @@ return {
       _G.hold("locked.txt")]],
       note = "a process holds the open file exclusively",
     },
-    { wait = "_G.held", timeout = 6000, note = "the holder has the file" },
+    -- a PowerShell that starts cold: 6 s were too short for a busy hosted runner
+    { wait = "_G.held", timeout = 30000, note = "the holder has the file" },
 
     { keys = ":File rename away.txt<CR>" },
     { expect = [[_G.exists("locked.txt") and not _G.exists("away.txt")]], note = "nothing moved" },
