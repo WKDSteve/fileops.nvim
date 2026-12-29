@@ -291,18 +291,18 @@ local function spec(H)
     -- normalized the name and the `:file` behind `rename` did not.
     if H.is_windows() then
       eq(
-        fn.expand("%:p"):find("/", 1, true),
-        nil,
-        "save_as leaves an all-backslash buffer name on Windows"
+        H.mixed_separators(vim.api.nvim_buf_get_name(0)),
+        false,
+        "save_as leaves one separator in the buffer name: " .. vim.api.nvim_buf_get_name(0)
       )
       local mixed_src = dir .. "mixed.txt"
       H.write_file(mixed_src, "x")
       H.edit(mixed_src)
       ok(file.rename("mixed_renamed.txt"), "rename with a relative destination succeeds")
       eq(
-        vim.api.nvim_buf_get_name(0):find("/", 1, true),
-        nil,
-        "…and leaves an all-backslash buffer name too: " .. vim.api.nvim_buf_get_name(0)
+        H.mixed_separators(vim.api.nvim_buf_get_name(0)),
+        false,
+        "…and leaves one separator in the buffer name too: " .. vim.api.nvim_buf_get_name(0)
       )
       eq(
         fn.filereadable(dir .. "mixed_renamed.txt"),

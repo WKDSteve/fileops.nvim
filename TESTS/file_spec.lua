@@ -11,6 +11,9 @@
 local function spec(H)
   local eq, ok = H.eq, H.ok
   local file = require("fileops.ops.file")
+  -- Neovim 0.13 writes `/` into names on Windows where 0.12 wrote `\`, and not
+  -- in every function: compare the file, not the separator.
+  local norm = vim.fs.normalize
 
   local dir = H.tmpdir()
   local src = dir .. "src.lua"
@@ -22,7 +25,7 @@ local function spec(H)
   local cok, cmsg = file.copy(dest)
   ok(cok, "copy succeeds: " .. tostring(cmsg))
   eq(vim.fn.filereadable(dest), 1, "copy: destination file exists")
-  eq(vim.fn.expand("%:p"), vim.fn.fnamemodify(src, ":p"), "copy: current buffer name unchanged")
+  eq(norm(vim.fn.expand("%:p")), norm(src), "copy: current buffer name unchanged")
 
   -- copy refuses to overwrite without bang
   local cok2, cmsg2 = file.copy(dest)
@@ -45,7 +48,7 @@ local function spec(H)
   ok(mok, "move succeeds: " .. tostring(mmsg))
   eq(vim.fn.filereadable(dest2), 1, "move: destination file exists")
   eq(vim.fn.filereadable(src2), 0, "move: source file no longer exists")
-  eq(vim.fn.expand("%:p"), vim.fn.fnamemodify(dest2, ":p"), "move: buffer renamed to destination")
+  eq(norm(vim.fn.expand("%:p")), norm(dest2), "move: buffer renamed to destination")
   ok(vim.fn.undotree().seq_cur > 0, "move: undo history preserved (buffer not reloaded)")
 
   -- move refuses to overwrite without bang, move! overwrites
@@ -187,7 +190,7 @@ local function spec(H)
   })
   ok(dok2, "delete_current: on_before_delete=true proceeds: " .. tostring(dmsg2))
   eq(vim.fn.filereadable(deletable), 0, "delete_current: file actually deleted")
-  eq(seen_path, vim.fn.fnamemodify(deletable, ":p"), "delete_current: hook received the file path")
+  eq(norm(seen_path), norm(deletable), "delete_current: hook received the file path")
 
   -- copy_path: writes the requested representation to the unnamed register
   local pathed = dir .. "pathed.lua"
@@ -217,7 +220,7 @@ local function spec(H)
   -- default mode (no arg) behaves like "abs"
   local default_ok = file.copy_path(nil)
   ok(default_ok, "copy_path with no mode succeeds")
-  eq(vim.fn.getreg('"'), vim.fn.fnamemodify(pathed, ":p"), "copy_path nil: defaults to abs")
+  eq(norm(vim.fn.getreg('"')), norm(pathed), "copy_path nil: defaults to abs")
 
   -- Deliberately outside the alias: rejecting an unknown mode is the point.
   ---@diagnostic disable-next-line: param-type-mismatch
@@ -248,7 +251,7 @@ local function spec(H)
   ok(file.touch(touched2), "touch (for event test) succeeds")
   eq(#seen, 1, "touch fired exactly one FileopsChanged event")
   eq(seen[1].action, "touch", "touch event action is 'touch'")
-  eq(seen[1].path, vim.fn.fnamemodify(touched2, ":p"), "touch event path matches")
+  eq(norm(seen[1].path), norm(touched2), "touch event path matches")
 
   H.edit(touched2)
   local renamed2 = dir .. "changed_renamed.lua"

@@ -381,7 +381,11 @@ local function spec(H)
     vim.cmd("File path name")
     eq(fn.getreg('"'), "info.txt", ":File path <mode> copies that representation")
     vim.cmd("File path")
-    eq(fn.getreg('"'), fn.fnamemodify(pdir .. "info.txt", ":p"), ":File path defaults to abs")
+    eq(
+      vim.fs.normalize(fn.getreg('"')),
+      vim.fs.normalize(pdir .. "info.txt"),
+      ":File path defaults to abs"
+    )
 
     local info = H.notifications(function()
       vim.cmd("File info")
@@ -399,8 +403,8 @@ local function spec(H)
       vim.cmd("File lockinfo")
     end)
     eq(
-      asked_for,
-      fn.fnamemodify(pdir .. "info.txt", ":p"),
+      vim.fs.normalize(asked_for),
+      vim.fs.normalize(pdir .. "info.txt"),
       ":File lockinfo diagnoses the current buffer's file by default"
     )
     ok(H.notified(lock_out, "holder: nobody"), ":File lockinfo relays the report")
@@ -408,7 +412,11 @@ local function spec(H)
     local other = pdir .. "other.txt"
     H.write_file(other, "x")
     vim.cmd("File lockinfo " .. fn.fnameescape(other))
-    eq(asked_for, fn.fnamemodify(other, ":p"), ":File lockinfo <path> diagnoses that path instead")
+    eq(
+      vim.fs.normalize(asked_for),
+      vim.fs.normalize(other),
+      ":File lockinfo <path> diagnoses that path instead"
+    )
     restore_lock()
 
     local help = H.notifications(function()
@@ -988,7 +996,8 @@ local function spec(H)
     local siblings = path_type.complete("sibling_")
     eq(#siblings, 2, "FILEOPS_PATH completes files next to the buffer, not next to the cwd")
     ok(
-      siblings[1]:find("sibling_", 1, true) ~= nil and vim.startswith(siblings[1], cdir:sub(1, 3)),
+      siblings[1]:find("sibling_", 1, true) ~= nil
+        and vim.startswith(vim.fs.normalize(siblings[1]), vim.fs.normalize(cdir)),
       "…as absolute paths: " .. tostring(siblings[1])
     )
 
