@@ -89,6 +89,16 @@ function H.is_windows()
   return vim.fn.has("win32") == 1 or vim.fn.has("win64") == 1
 end
 
+--- Whether `path` is written with both separators, `C:\dir\sub/NEW.md`.
+---
+--- Which one of them Neovim writes on Windows is not fixed: a buffer name has
+--- `\` up to 0.12 without 'shellslash' and `/` from 0.13 on in any case.
+---@param path string
+---@return boolean
+function H.mixed_separators(path)
+  return path:find("/", 1, true) ~= nil and path:find("\\", 1, true) ~= nil
+end
+
 --- Run `fn` with `vim.notify` captured, and return everything it emitted.
 ---
 --- The seam is `vim.notify` rather than `fileops.util.notify`: every module
