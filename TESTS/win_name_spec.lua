@@ -116,6 +116,50 @@ local function spec(H)
     eq((bulk.execute(plan, { bang = true })), 0, "nothing is renamed")
     eq(names(dir), "a.txt b.txt", "both files are there")
 
+    -- a delete: a folder can list `a.` beside `a`, and Windows opens `a` for both
+    local for_good = { mode = "permanent" }
+    for _, name in ipairs({ "a.", "a ", "a. ." }) do
+      dir = H.tmpdir()
+      H.write_file(dir .. "a", "other\n")
+      local exact = "\\\\?\\" .. vim.fs.normalize(dir .. name):gsub("/", "\\")
+      local fd = assert(uv.fs_open(exact, "w", 420))
+      uv.fs_write(fd, "own\n", 0)
+      uv.fs_close(fd)
+      local both = names(dir)
+      ok(both ~= "a", "the folder lists both: " .. both)
+      local said = {}
+      said.path = { file.delete_path(dir .. name, for_good) }
+      file.delete_path_async(dir .. name, for_good, function(...)
+        said.async = { ... }
+      end)
+      file.delete_paths_async({ dir .. name }, for_good, function(results)
+        said.several = { results[1].ok, results[1].msg }
+      end)
+      H.edit(dir .. name)
+      said.current = { file.delete_current(for_good) }
+      for how, answer in pairs(said) do
+        local what = ("%s of %q"):format(how, name)
+        eq(answer[1], false, what .. " is refused")
+        ok(tostring(answer[2]):find("another file", 1, true), what .. ": " .. tostring(answer[2]))
+      end
+      eq(names(dir), both, "nothing is gone")
+      eq(read(dir .. "a"), "other\n", "the other file is as it was")
+
+      -- without a file of that very name the buffer can only mean `a`
+      uv.fs_unlink(exact)
+      eq(names(dir), "a", "only the other one is left")
+      eq((file.delete_current(for_good)), true, "it is deleted")
+      eq(names(dir), "", "... and gone")
+    end
+    dir = H.tmpdir()
+    vim.fn.mkdir(dir .. "sub")
+    ok(not file.delete_path(dir .. "sub./", {}), "a folder, too: nothing goes to the trash")
+    ok(
+      not file.delete_path(dir .. "sub/...", {}),
+      "nor for a name of dots alone, which is the folder itself"
+    )
+    eq(names(dir), "sub", "it is there")
+
     if not short then
       print("n/a  this volume makes no short names (8.3)")
       return
