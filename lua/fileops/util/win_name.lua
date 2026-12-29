@@ -64,4 +64,34 @@ function M.refusal(path)
   return nil
 end
 
+---Why nothing is deleted at `path`, nil when that is safe. A folder can list `notes.` beside `notes` (made through
+---`\\?\`, or by another system), but Windows opens `notes` for both names: the delete would take the other file. A name
+---of dots alone (`...`) is the folder itself.
+---@param path string
+---@param listed? boolean  Only when the folder lists that very name; else `path` can only mean the other one.
+---@return string|nil
+function M.undeletable(path, listed)
+  if fn.has("win32") ~= 1 or path:find("^[\\/][\\/][?][\\/]") then
+    return nil
+  end
+  local dir, tail = path:match("^(.-)([^\\/]+)[\\/]*$")
+  local other = tail and tail:gsub("[. ]+$", "")
+  if not tail or tail:find("^%.%.?$") or other == tail then
+    return nil
+  end
+  if listed then
+    local there = false
+    for name in vim.fs.dir(dir ~= "" and dir or ".") do
+      there = there or name == tail
+    end
+    if not there then
+      return nil
+    end
+  end
+  return ("not deleted: Windows takes the name %q for %s, which is another file"):format(
+    tail,
+    other ~= "" and ("%q"):format(other) or "its folder"
+  )
+end
+
 return M

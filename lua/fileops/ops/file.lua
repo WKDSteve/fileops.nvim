@@ -1266,6 +1266,10 @@ local function delete_current_guard(opts)
   if fn.filereadable(path) ~= 1 then
     return nil, "file does not exist or is not readable: " .. path
   end
+  local other = win_name.undeletable(path, true)
+  if other then
+    return nil, other
+  end
 
   -- Guard unsaved changes BEFORE touching the disk: abort unless forced, so a
   -- follow-up `:File! delete` still has a file to delete and can force-close.
@@ -1399,6 +1403,10 @@ end
 ---@param opts table
 ---@return string|nil
 local function delete_path_refused(path, opts)
+  local other = win_name.undeletable(path)
+  if other then
+    return other
+  end
   if fn.filereadable(path) ~= 1 and fn.isdirectory(path) ~= 1 then
     return "path does not exist: " .. path
   end
