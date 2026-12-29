@@ -84,7 +84,7 @@ there is no question but an error with the reason.
 
 - **Module:** `ops/file.lua` (`M.delete_current`, `M.delete_current_async`, `switch_windows_off`)
 - **Usercmds:** `:File[!] delete [%]` — see
-  [docs/commands.md](../commands.md#file-delete)
+  [docs/commands.md](../commands.md#file-delete-)
 - **Config:** `opts.delete.mode` (default `"trash"`),
   `opts.delete.on_before_delete` (default `nil`)
 
